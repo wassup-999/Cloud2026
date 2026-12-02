@@ -11859,7 +11859,7 @@ MonoBehaviour:
   persistAcrossScenes: 1
   economiaService: {fileID: 1897824349}
   remoteConfigService: {fileID: 1897824348}
-  autoLoginAnonymous: 0
+  autoLoginAnonymous: 1
 --- !u!114 &1897824343
 MonoBehaviour:
   m_ObjectHideFlags: 0
