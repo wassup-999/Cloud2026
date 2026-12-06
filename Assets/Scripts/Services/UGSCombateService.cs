@@ -34,13 +34,6 @@ namespace Cloud2026.Services
             _ultimoEquipo = new List<string>(equipo);
             _ultimoRival = idRival;
             UltimoIdOperacion = idOperacion;
-            Telemetria.Registrar(Eventos.CombateIniciado, new Dictionary<string, object> { ["nivel_rival"] = 0 });
-            if (PlayerPrefs.GetInt("dvsc.analytics.first_battle", 0) == 0)
-            {
-                PlayerPrefs.SetInt("dvsc.analytics.first_battle", 1);
-                PlayerPrefs.Save();
-                Telemetria.Registrar(Eventos.PrimerCombateIniciado, new Dictionary<string, object> { ["nivel_rival"] = 0 });
-            }
             var arguments = new Dictionary<string, object>
             {
                 { "equipo", equipo },
@@ -49,7 +42,20 @@ namespace Cloud2026.Services
             };
             var result = await CloudCodeSdk.Instance.CallModuleEndpointAsync<ResultadoCombate>(
                 ModuleName, "ResolverCombate", arguments);
-            if (result != null) Telemetria.RegistrarCombate(result.Resultado == "victoria", equipo[0], 0, result.Turnos);
+            if (result != null)
+            {
+                var hero = result.EquipoPropioInicial != null && result.EquipoPropioInicial.Count > 0
+                    ? result.EquipoPropioInicial[0].Id : "";
+                Telemetria.Registrar(Eventos.CombateIniciado, new Dictionary<string, object> { ["nivel_rival"] = result.NivelRival });
+                var firstKey = "dvsc.analytics.first_battle." + AuthenticationService.Instance.PlayerId;
+                if (PlayerPrefs.GetInt(firstKey, 0) == 0)
+                {
+                    PlayerPrefs.SetInt(firstKey, 1); PlayerPrefs.Save();
+                    Telemetria.Registrar(Eventos.PrimerCombateIniciado,
+                        new Dictionary<string, object> { ["nivel_rival"] = result.NivelRival });
+                }
+                Telemetria.RegistrarCombate(result.Resultado == "victoria", hero, result.NivelRival, result.Turnos);
+            }
             return await PresentarAsync(result);
         }
 

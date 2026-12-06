@@ -1,0 +1,13 @@
+flowchart LR
+  U[Jugador Unity] --> A[UGS Authentication]
+  U --> C[Cloud Code: Tienda]
+  C --> P[(Cloud Save Protected)]
+  C --> R[Remote Config]
+  C --> L[Leaderboards]
+  U --> N[(Cloud Save Public / Default)]
+  U --> AN[Unity Analytics, con consentimiento]
+  D[Unity Dashboard] --> R
+  D --> AN
+  D --> P
+  CI[desplegar.ps1 local] --> C
+  CI --> R

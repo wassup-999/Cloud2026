@@ -79,4 +79,32 @@ public class CombatRulesTests
         Assert.That(result.Resultado, Is.EqualTo("victoria"));
         Assert.That(result.BattleLog.All(action => action.Turno is >= 1 and <= 100), Is.True);
     }
+
+    [Test]
+    public void EmptyTeamIsRejectedAsInvalidInput()
+    {
+        Assert.Throws<System.ArgumentException>(() => CombatRules.Simular(
+            System.Array.Empty<Combatiente>(), new[] { Hero("enemy") }, 1));
+    }
+
+    [Test]
+    public void EqualDurableTeamsFinishAsDrawAtRoundLimit()
+    {
+        var result = CombatRules.Simular(
+            new[] { Hero("own", 10000, 1, 10000, 5) },
+            new[] { Hero("enemy", 10000, 1, 10000, 5) }, 4, maxRounds: 4);
+        Assert.That(result.Resultado, Is.EqualTo("empate"));
+        Assert.That(result.Turnos, Is.EqualTo(4));
+    }
+
+    [Test]
+    public void DefeatedTargetIsSkippedAndRemainingLifeNeverNegative()
+    {
+        var result = CombatRules.Simular(
+            new[] { Hero("own", 100, 1000, 0, 100) },
+            new[] { Hero("first", 1, 1, 0, 1), Hero("second", 100, 1, 0, 1) }, 3);
+        Assert.That(result.EquipoRivalFinal.All(x => x.Vida >= 0), Is.True);
+        Assert.That(result.BattleLog[0].Objetivo, Is.EqualTo("first"));
+        Assert.That(result.BattleLog.Any(x => x.Objetivo == "second"), Is.True);
+    }
 }

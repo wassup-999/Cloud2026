@@ -58,6 +58,10 @@ namespace Cloud2026.Services
             victoria ? Eventos.CombateGanado : Eventos.CombatePerdido,
             new Dictionary<string, object> { ["heroe"] = heroe, ["nivel_rival"] = nivelRival, ["turnos"] = turnos });
 
+        public static void RegistrarTutorialCompletado(float segundos) => Registrar(
+            Eventos.TutorialCompletado,
+            new Dictionary<string, object> { ["segundos"] = Math.Max(0, (int)Math.Ceiling(segundos)) });
+
         public static void Enviar()
         {
             if (_aceptado) AnalyticsService.Instance.Flush();

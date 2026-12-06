@@ -41,6 +41,7 @@ namespace Cloud2026.Services
         public string PlayerId;
         public string IdRival;
         public string NombreRival;
+        public int NivelRival = 1;
         public int Semilla;
         public int Turnos;
         public string Resultado;

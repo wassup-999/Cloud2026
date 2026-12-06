@@ -121,6 +121,7 @@ public sealed partial class Combate
         battle.PlayerId = playerId;
         battle.IdRival = idRival;
         battle.NombreRival = rivalName;
+        battle.NivelRival = npc?.NivelRival ?? 1;
         battle.RecompensaOro = battle.Resultado == "victoria" ? reward : 0;
         battle.TrofeosRival = rivalTrophies;
         battle.Repeticion = false;
@@ -186,6 +187,7 @@ public sealed partial class Combate
             PlayerId = playerId,
             IdRival = idRival,
             NombreRival = rivalName,
+            NivelRival = battle.NivelRival,
             Semilla = seed,
             EquipoPropio = battle.EquipoPropioInicial,
             EquipoRival = battle.EquipoRivalInicial,
@@ -244,6 +246,7 @@ public sealed partial class Combate
         result.PlayerId = playerId;
         result.IdRival = snapshot.IdRival;
         result.NombreRival = snapshot.NombreRival;
+        result.NivelRival = snapshot.NivelRival;
         result.RecompensaOro = snapshot.RecompensaOro;
         result.TrofeosRival = snapshot.TrofeosRival;
         result.FechaUtc = snapshot.FechaUtc;
@@ -505,6 +508,7 @@ public sealed class RecompensaPvp
 public sealed class RivalNpc : HeroeCombatStats
 {
     [JsonProperty("nombre")] public string Nombre { get; set; } = string.Empty;
+    [JsonProperty("nivelRival")] public int NivelRival { get; set; } = 1;
     [JsonProperty("recompensaOro")] public int RecompensaOro { get; set; }
     [JsonProperty("trofeos")] public int Trofeos { get; set; }
 }
@@ -539,6 +543,7 @@ public sealed class ResultadoCombate
     [JsonProperty("playerId")] public string PlayerId { get; set; } = string.Empty;
     [JsonProperty("idRival")] public string IdRival { get; set; } = string.Empty;
     [JsonProperty("nombreRival")] public string NombreRival { get; set; } = string.Empty;
+    [JsonProperty("nivelRival")] public int NivelRival { get; set; } = 1;
     [JsonProperty("semilla")] public int Semilla { get; set; }
     [JsonProperty("turnos")] public int Turnos { get; set; }
     [JsonProperty("resultado")] public string Resultado { get; set; } = string.Empty;
@@ -581,7 +586,7 @@ public sealed class ResultadoCombate
         Turnos = Turnos, Resultado = Resultado, EquipoPropioInicial = EquipoPropioInicial,
         EquipoRivalInicial = EquipoRivalInicial, EquipoPropioFinal = EquipoPropioFinal,
         EquipoRivalFinal = EquipoRivalFinal, BattleLog = BattleLog, RecompensaOro = RecompensaOro,
-        TrofeosRival = TrofeosRival, FechaUtc = FechaUtc, Repeticion = true, IdOperacion = IdOperacion,
+        TrofeosRival = TrofeosRival, NivelRival = NivelRival, FechaUtc = FechaUtc, Repeticion = true, IdOperacion = IdOperacion,
         PuestoEnRanking = PuestoEnRanking,
         ExperienciaCombate = ExperienciaCombate, ExperienciaCuentaGanada = ExperienciaCuentaGanada,
         NivelCuentaAntes = NivelCuentaAntes, SubidasNivelCuenta = SubidasNivelCuenta, Perfil = Perfil,
@@ -604,6 +609,7 @@ public sealed class UltimoCombate
     [JsonProperty("playerId")] public string PlayerId { get; set; } = string.Empty;
     [JsonProperty("idRival")] public string IdRival { get; set; } = string.Empty;
     [JsonProperty("nombreRival")] public string NombreRival { get; set; } = string.Empty;
+    [JsonProperty("nivelRival")] public int NivelRival { get; set; } = 1;
     [JsonProperty("semilla")] public int Semilla { get; set; }
     [JsonProperty("equipoPropio")] public List<Combatiente> EquipoPropio { get; set; } = new();
     [JsonProperty("equipoRival")] public List<Combatiente> EquipoRival { get; set; } = new();
