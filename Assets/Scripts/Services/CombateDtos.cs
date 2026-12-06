@@ -55,6 +55,7 @@ namespace Cloud2026.Services
         public bool Repeticion;
         public bool Conflicto;
         public string IdOperacion;
+        public int PuestoEnRanking;
         public int ExperienciaCombate;
         public int ExperienciaCuentaGanada;
         public int NivelCuentaAntes;

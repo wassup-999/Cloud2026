@@ -4,6 +4,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using Unity.Services.CloudCode.Core;
 using Unity.Services.Leaderboards.Model;
 
@@ -69,13 +70,20 @@ public sealed partial class Combate
         }
         catch { /* 404 representa que aún no hay puntaje. */ }
 
-        var reward = tier.ToLowerInvariant() switch
+        var reward = "Sin premio asignado";
+        try
         {
-            "oro" or "gold" => "Corona de oro (+20 GEMAS)",
-            "plata" or "silver" => "Cofre de plata (+10 GEMAS)",
-            "bronce" or "bronze" => "Medalla de bronce (+5 GEMAS)",
-            _ => "Sin premio asignado"
-        };
+            var configResponse = await m_Api.RemoteConfigSettings.AssignSettingsGetAsync(context,
+                context.AccessToken, context.ProjectId, context.EnvironmentId, "settings",
+                new List<string> { "temporada" }, null!, default);
+            var settings = configResponse.Data?.Configs?.Settings;
+            if (settings != null && settings.TryGetValue("temporada", out var raw) && raw != null)
+            {
+                var json = raw is string text ? JObject.Parse(text) : JObject.FromObject(raw);
+                reward = json["premios"]?[tier]?.Value<string>() ?? reward;
+            }
+        }
+        catch { /* Si falta la clave, se informa sin premio configurado; no se entrega nada. */ }
         var now = DateTime.UtcNow;
         return new ResultadoTemporada
         {

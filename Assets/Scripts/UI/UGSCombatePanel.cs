@@ -67,7 +67,7 @@ namespace Cloud2026.UI
             try
             {
                 var result = await combateService.PelearAsync(team, rival);
-                if (result != null) SetState($"Combate {result.Resultado}; {result.ExperienciaCombate} XP; " +
+                if (result != null) SetState($"Combate {result.Resultado}; puesto ranking {(result.PuestoEnRanking > 0 ? result.PuestoEnRanking.ToString() : "pendiente")}; {result.ExperienciaCombate} XP; " +
                     $"cuenta n{result.Perfil?.nivelCuenta} (+{result.SubidasNivelCuenta}); botín {string.Join(", ", result.Botin.ConvertAll(x => x.id))}; " +
                     $"id {result.IdOperacion}.");
             }
