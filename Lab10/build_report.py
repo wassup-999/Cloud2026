@@ -1,17 +1,41 @@
 from pathlib import Path
 from shutil import copy2
+from copy import deepcopy
 from docx import Document
 from docx.shared import Inches, Pt, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.enum.table import WD_TABLE_ALIGNMENT, WD_CELL_VERTICAL_ALIGNMENT
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
+from docx.text.paragraph import Paragraph
 
 ROOT = Path(r"C:/Github Desktop/Cloud2026")
 SOURCE = Path(r"C:/Users/USUARIO/Desktop/4to ciclo/Desarrollo de Videojuegos en Soluciones Cloud/Faltantes/Semana 10/GLAB-S10-MMONTGOMERY-2026-02.docx")
 OUT = ROOT / "Lab10" / "GLAB-S10-MMONTGOMERY-2026-02_Resuelto.docx"
 copy2(SOURCE, OUT)
 doc = Document(OUT)
+
+# Complete the original numbered conclusions placeholder while preserving its list numbering.
+heading = next((p for p in doc.paragraphs if p.text.strip() == "Conclusiones:"), None)
+if heading is not None:
+    first_xml = heading._p.getnext()
+    if first_xml is not None:
+        conclusions = [
+            "La progresión se calcula en el servidor con estado protegido; el cliente solicita acciones y presenta el resultado.",
+            "Una escritura por lote y el mismo idOperacion evitan volver a entregar XP, niveles, moneda y botín cuando hay reintentos.",
+            "La configuración permite ajustar experiencia y botín. El Dashboard todavía debe confirmar la versión y el estado Protected antes de dar por completado el despliegue."
+        ]
+        first = Paragraph(first_xml, heading._parent)
+        previous = None
+        for index, sentence in enumerate(conclusions):
+            target = first if index == 0 else Paragraph(deepcopy(first_xml), heading._parent)
+            if index > 0:
+                previous._p.addnext(target._p)
+            target.clear()
+            run = target.add_run(sentence)
+            run.bold = False; run.font.name = "Arial"; run.font.size = Pt(10)
+            previous = target
+
 doc.add_page_break()
 doc.add_heading("Implementación y evidencias del laboratorio", level=1)
 doc.add_paragraph(
@@ -76,7 +100,7 @@ def add_figure(path, caption, width=6.25):
 
 doc.add_heading("Captura de la interfaz Unity", level=2)
 doc.add_paragraph("La pantalla muestra la selección de equipo y rival, el reintento de idempotencia y el campo de nodo; corresponde a la escena local compilada.")
-add_figure("Tienda/Evidence/Lab10-combate-progresion.png", "Figura 1. Captura del Game View de Unity con los controles del Lab 10.")
+add_figure("Tienda/Evidence/Lab10-combate-progresion-hires-1.png", "Figura 1. Captura del Game View de Unity con los controles del Lab 10.")
 
 doc.add_heading("Captura del módulo remoto observado", level=2)
 doc.add_paragraph("Esta evidencia es del estado existente del Dashboard y se incluye para documentar que la versión remota observada aún no contiene las funciones del laboratorio.")
