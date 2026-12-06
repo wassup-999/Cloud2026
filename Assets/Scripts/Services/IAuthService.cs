@@ -40,6 +40,7 @@ namespace Cloud2026.Services
 
         Task InitializeAsync();
         Task<bool> SignInAnonymouslyAsync();
+        Task<bool> CreateNewGuestAsync();
 
         /// <summary>Crea una cuenta nueva con usuario y contraseña, y deja la sesión iniciada.</summary>
         Task<bool> SignUpWithUsernamePasswordAsync(string username, string password);

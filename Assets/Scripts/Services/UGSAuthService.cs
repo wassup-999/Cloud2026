@@ -208,6 +208,45 @@ namespace Cloud2026.Services
             }
         }
 
+        /// <summary>Crea una identidad anónima nueva, sin reutilizar la cuenta guardada en el dispositivo.</summary>
+        public async Task<bool> CreateNewGuestAsync()
+        {
+            if (!IsInitialized)
+            {
+                await InitializeAsync();
+                if (!IsInitialized) return false;
+            }
+
+            try
+            {
+                if (IsSignedIn)
+                    SignOut(clearCredentials: true);
+                else
+                    AuthenticationService.Instance.ClearSessionToken();
+
+                Debug.Log("[UGSAuthService] Creando una identidad anónima nueva...");
+                await AuthenticationService.Instance.SignInAnonymouslyAsync(new SignInOptions { CreateAccount = true });
+                var playerId = AuthenticationService.Instance.PlayerId;
+                Debug.Log("[UGSAuthService] Nueva identidad anónima creada correctamente.");
+                OnSignedIn?.Invoke(playerId);
+                return true;
+            }
+            catch (AuthenticationException authEx)
+            {
+                var message = $"Error de autenticación al crear el invitado ({authEx.ErrorCode}): {authEx.Message}";
+                Debug.LogError("[UGSAuthService] " + message);
+                OnSignInFailed?.Invoke(message);
+                return false;
+            }
+            catch (RequestFailedException requestEx)
+            {
+                var message = $"Error de conexión al crear el invitado ({requestEx.ErrorCode}): {requestEx.Message}";
+                Debug.LogError("[UGSAuthService] " + message);
+                OnSignInFailed?.Invoke(message);
+                return false;
+            }
+        }
+
         /// <summary>
         /// Cierra la sesión activa en UGS.
         /// </summary>
@@ -222,13 +261,13 @@ namespace Cloud2026.Services
 
             try
             {
+                AuthenticationService.Instance.SignOut();
+
                 if (clearCredentials)
                 {
                     AuthenticationService.Instance.ClearSessionToken();
-                    Debug.Log("[UGSAuthService] Token de sesión borrado. El próximo inicio de sesión generará un nuevo PlayerId.");
+                    Debug.Log("[UGSAuthService] Sesión cerrada y token borrado. El próximo login anónimo creará otra identidad.");
                 }
-
-                AuthenticationService.Instance.SignOut();
 
                 if (PlayerAccountService.Instance.IsSignedIn)
                 {

@@ -2,162 +2,271 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
+using Unity.Services.Core;
+using Unity.Services.Authentication;
+using Unity.Services.CloudCode;
 using Unity.Services.CloudSave;
 using Unity.Services.CloudSave.Models;
-using Unity.Services.RemoteConfig;
+using Unity.Services.CloudSave.Models.Data.Player;
+using CloudCodeSdk = Unity.Services.CloudCode.CloudCodeService;
+using CloudSaveSdk = Unity.Services.CloudSave.CloudSaveService;
 
 namespace Cloud2026.Services
 {
-    // --- CLASES DEL CAT�LOGO (JSON de Remote Config) ---
-    [Serializable] public class MonedaCatalogo { public string id; public int inicial; }
-    [Serializable] public class CatalogoEconomia { public MonedaCatalogo[] monedas; }
-
-    // --- CLASES DE CLOUD SAVE ---
     [Serializable] public class MonedaSaldo { public string id; public int cantidad; }
     [Serializable] public class SaldosJugador { public int version = 1; public List<MonedaSaldo> monedas = new List<MonedaSaldo>(); }
     [Serializable] public class InventarioJugador { public int version = 1; public List<string> objetos = new List<string>(); public List<string> heroes = new List<string>(); }
 
-    [Serializable] public class CompraCatalogo { public string id; public string cuestaMoneda; public int cuestaCantidad; public string entregaItem; }
-    [Serializable] public class CatalogoEconomiaParaCompra { public List<CompraCatalogo> compras; }
-    public class UGSEconomiaService : MonoBehaviour
+    [Serializable] public class MonedaRespuesta { public string Id; public int Cantidad; }
+    [Serializable] public class SaldosRespuesta { public int Version; public List<MonedaRespuesta> Monedas; }
+    [Serializable] public class InventarioRespuesta { public int Version; public List<string> Objetos; public List<string> Heroes; }
+    [Serializable] public class ResultadoEconomia { public string PlayerId; public SaldosRespuesta Saldos; public InventarioRespuesta Inventario; }
+    [Serializable] public class ResultadoCompra
     {
-        public SaldosJugador Saldos { get; private set; }
-        public InventarioJugador Inventario { get; private set; }
-        public Dictionary<string, string> Cerrojos { get; private set; } = new Dictionary<string, string>();
+        public bool Exito;
+        public bool Repetida;
+        public bool Conflicto;
+        public string Mensaje;
+        public string PlayerId;
+        public string IdCompra;
+        public string Heroe;
+        public string Moneda;
+        public int Saldo;
+    }
+
+    [Serializable] public class RespuestaHoraServidor
+    {
+        public string ServerTimeUtc;
+        public string Environment;
+        public string PlayerId;
+    }
+
+    /// <summary>
+    /// La tienda cliente no calcula ni escribe economía. Cloud Code decide el precio,
+    /// comprueba fondos y persiste la transacción en Protected Cloud Save.
+    /// </summary>
+    public sealed class UGSEconomiaService : MonoBehaviour
+    {
+        private const string ModuleName = "Tienda";
+        private const string EndpointBuy = "ComprarHeroe";
+        private const string EndpointQuery = "ConsultarEconomia";
+        private const string BalanceKey = "saldos";
+        private const string InventoryKey = "inventario";
+
+        [Tooltip("Las compras y la lectura de economía pasan por Cloud Code y Protected Cloud Save.")]
+        public bool UsarServidor = true;
+
+        public SaldosJugador Saldos { get; private set; } = new SaldosJugador();
+        public InventarioJugador Inventario { get; private set; } = new InventarioJugador();
+        public ResultadoCompra UltimoResultado { get; private set; }
+
+        private bool _isCalling;
+        private string _pendingOperationId = string.Empty;
+        private string _pendingPurchaseId = string.Empty;
+        private string _lastCompletedOperationId = string.Empty;
+        private string _lastCompletedPurchaseId = string.Empty;
 
         public async Task CargarEconomia()
         {
-            // 1. Leer el cat�logo que ya se descarg� en el paso anterior
-            var config = RemoteConfigService.Instance.appConfig;
-            CatalogoEconomia catalogo = null;
-            if (config.HasKey("catalogo_economia"))
+            if (!UsarServidor)
             {
-                catalogo = JsonUtility.FromJson<CatalogoEconomia>(config.GetJson("catalogo_economia", "{}"));
+                Debug.LogError("[Economia] UsarServidor debe estar activo; la economía local no es autoridad.");
+                return;
             }
 
-            // 2. Pedir saldos e inventario a la nube (Paso 5 y 6)
-            var llaves = new HashSet<string> { "saldos", "inventario" };
-            var datos = await CloudSaveService.Instance.Data.Player.LoadAsync(llaves);
-
-            // Guardar los write locks para la compra segura del Paso 7
-            Cerrojos.Clear();
-            foreach (var par in datos)
+            if (!IsReady)
             {
-                Cerrojos[par.Key] = par.Value.WriteLock;
+                Debug.LogWarning("[Economia] Inicia sesión antes de consultar la economía.");
+                return;
             }
 
-            // 3. Procesar Saldos
-            if (datos.TryGetValue("saldos", out var itemSaldos))
+            try
             {
-                Saldos = itemSaldos.Value.GetAs<SaldosJugador>();
-                Debug.Log($"[Economia] Saldos cargados desde la nube.");
-            }
-            else
-            {
-                // Jugador nuevo: crear saldo inicial desde el cat�logo
-                Saldos = new SaldosJugador();
-                if (catalogo != null && catalogo.monedas != null)
+                var serverTime = await CloudCodeSdk.Instance.CallModuleEndpointAsync<RespuestaHoraServidor>(
+                    ModuleName, "HoraDelServidor", null);
+                if (serverTime == null)
                 {
-                    foreach (var m in catalogo.monedas)
-                    {
-                        Saldos.monedas.Add(new MonedaSaldo { id = m.id, cantidad = m.inicial });
-                    }
+                    Debug.LogError("[Economia] HoraDelServidor devolvió una respuesta vacía; no se consultará la economía.");
+                    return;
                 }
+                Debug.Log($"[Economia] Cloud Code respondió desde {serverTime.Environment} a las {serverTime.ServerTimeUtc} UTC " +
+                          $"para el jugador {serverTime.PlayerId}.");
 
-                // Guardar el nuevo saldo en la nube
-                await CloudSaveService.Instance.Data.Player.SaveAsync(new Dictionary<string, object> { { "saldos", Saldos } });
-                Debug.Log("[Economia] Jugador nuevo: saldo inicial creado desde el cat�logo y guardado en la nube.");
-            }
+                // El endpoint migra el estado legado de Default una sola vez o crea el inicial desde Remote Config.
+                await CloudCodeSdk.Instance.CallModuleEndpointAsync<ResultadoEconomia>(
+                    ModuleName, EndpointQuery, null);
 
-            // 4. Procesar Inventario
-            if (datos.TryGetValue("inventario", out var itemInv))
-            {
-                Inventario = itemInv.Value.GetAs<InventarioJugador>();
-                Debug.Log($"[Economia] Inventario cargado. Objetos: {Inventario.objetos.Count}, H�roes: {Inventario.heroes.Count}");
+                // El cliente solo lee la clase protegida; no tiene una ruta para escribirla.
+                await RefrescarDesdeProtegido();
             }
-            else
+            catch (CloudCodeRateLimitedException ex)
             {
-                Inventario = new InventarioJugador();
-                Debug.Log("[Economia] Inventario al iniciar sesi�n: VAC�O (0 �tems, no es un error).");
+                Debug.LogWarning($"[Economia] Límite de llamadas Cloud Code; espera {ex.RetryAfter} s. {ex.Reason}");
+            }
+            catch (CloudCodeException ex)
+            {
+                Debug.LogError($"[Economia] No se pudo consultar la tienda ({ex.Reason}): {ex.Message}");
+            }
+            catch (CloudSaveException ex)
+            {
+                Debug.LogError($"[Economia] No se pudo leer Protected Cloud Save ({ex.Reason}): {ex.Message}");
+            }
+            catch (RequestFailedException ex)
+            {
+                Debug.LogError($"[Economia] Falló la consulta de economía ({ex.ErrorCode}): {ex.Message}");
             }
         }
 
         public async Task<bool> RealizarCompra(string idCompra)
         {
-            // 1. Leer el cat�logo de Remote Config para buscar la regla de la compra
-            var config = RemoteConfigService.Instance.appConfig;
-            if (!config.HasKey("catalogo_economia")) return false;
+            // Evita que la interfaz muestre el resultado anterior si esta solicitud no llega al servidor.
+            UltimoResultado = null;
 
-            // Parseo r�pido para encontrar la compra
-            var catalogo = JsonUtility.FromJson<CatalogoEconomiaParaCompra>(config.GetJson("catalogo_economia", "{}"));
-            CompraCatalogo compra = null;
-            if (catalogo != null && catalogo.compras != null)
+            if (!UsarServidor)
             {
-                foreach (var c in catalogo.compras)
-                {
-                    if (c.id == idCompra) { compra = c; break; }
-                }
-            }
-            if (compra == null) return false;
-
-            // 2. Buscar el saldo actual de la moneda requerida
-            var monedaSaldo = Saldos.monedas.Find(m => m.id == compra.cuestaMoneda);
-            int saldoActual = monedaSaldo != null ? monedaSaldo.cantidad : 0;
-
-            // Validaci�n de fondos insuficientes (Paso 7 y 8)
-            if (saldoActual < compra.cuestaCantidad)
-            {
-                Debug.LogWarning($"[Economia] COMPRA RECHAZADA: Te faltan {compra.cuestaCantidad - saldoActual} de {compra.cuestaMoneda} para {compra.id} (tienes {saldoActual}, cuesta {compra.cuestaCantidad}).");
+                Debug.LogError("[Economia] Compra bloqueada: activa UsarServidor.");
                 return false;
             }
 
-            // 3. Aplicar el cobro y entregar el �tem sobre copias locales
-            monedaSaldo.cantidad -= compra.cuestaCantidad;
+            if (!IsReady || string.IsNullOrWhiteSpace(idCompra))
+            {
+                Debug.LogWarning("[Economia] La compra necesita una sesión iniciada y un identificador de catálogo.");
+                return false;
+            }
 
-            if (compra.entregaItem.StartsWith("HEROE_"))
-                Inventario.heroes.Add(compra.entregaItem);
-            else
-                Inventario.objetos.Add(compra.entregaItem);
+            if (_isCalling)
+            {
+                Debug.LogWarning("[Economia] Ya hay una compra en curso.");
+                return false;
+            }
 
-            // 4. Guardar en Cloud Save usando UNA SOLA llamada con ambos cerrojos (Write Locks) (Paso 7)
-            var datosGuardar = new Dictionary<string, object>
-    {
-        { "saldos", new SaveItem(Saldos, Cerrojos.ContainsKey("saldos") ? Cerrojos["saldos"] : null) },
-        { "inventario", new SaveItem(Inventario, Cerrojos.ContainsKey("inventario") ? Cerrojos["inventario"] : null) }
-    };
+            // Si se perdió una respuesta, el siguiente intento reutiliza este mismo GUID.
+            if (_pendingPurchaseId != idCompra || string.IsNullOrEmpty(_pendingOperationId))
+            {
+                _pendingPurchaseId = idCompra;
+                _pendingOperationId = Guid.NewGuid().ToString("N");
+            }
 
+            _isCalling = true;
             try
             {
-                await CloudSaveService.Instance.Data.Player.SaveAsync(datosGuardar);
-                Debug.Log($"[Economia] �COMPRA EXITOSA! Compraste {compra.entregaItem} por {compra.cuestaCantidad} de {compra.cuestaMoneda}.");
+                for (var attempt = 1; attempt <= 3; attempt++)
+                {
+                    // No enviar precio, saldo ni PlayerId. La función deriva al jugador del token.
+                    var arguments = new Dictionary<string, object>
+                    {
+                        { "idCompra", idCompra },
+                        { "idOperacion", _pendingOperationId }
+                    };
 
-                // Actualizar cerrojos tras el guardado exitoso
-                var llaves = new HashSet<string> { "saldos", "inventario" };
-                var nuevosDatos = await CloudSaveService.Instance.Data.Player.LoadAsync(llaves);
-                foreach (var par in nuevosDatos) Cerrojos[par.Key] = par.Value.WriteLock;
+                    var result = await CloudCodeSdk.Instance.CallModuleEndpointAsync<ResultadoCompra>(
+                        ModuleName, EndpointBuy, arguments);
 
-                return true;
-            }
-            catch (CloudSaveConflictException)
-            {
-                Debug.LogWarning("[Economia] CONFLICTO: Otro dispositivo modific� los datos. La compra fue rechazada.");
-                await CargarEconomia(); // Recargar el estado real de la nube
+                    if (result == null)
+                    {
+                        Debug.LogError("[Economia] Cloud Code devolvió una respuesta vacía; conserva el idOperacion para reintentar.");
+                        return false;
+                    }
+                    UltimoResultado = result;
+
+                    if (result.Conflicto)
+                    {
+                        Debug.LogWarning($"[Economia] {result.Mensaje} Intento {attempt}/3.");
+                        if (attempt < 3) continue;
+                        return false;
+                    }
+
+                    if (!result.Exito)
+                    {
+                        _pendingOperationId = string.Empty;
+                        _pendingPurchaseId = string.Empty;
+                        Debug.LogWarning($"[Economia] Compra rechazada por el servidor: {result.Mensaje}");
+                        return false;
+                    }
+
+                    Debug.Log($"[Economia] {(result.Repetida ? "Reintento reconocido" : "Compra confirmada")} por el servidor. " +
+                              $"Jugador {result.PlayerId}, héroe {result.Heroe}, saldo {result.Saldo} {result.Moneda}, " +
+                              $"idOperacion {_pendingOperationId}.");
+
+                    await RefrescarDesdeProtegido();
+                    _lastCompletedPurchaseId = _pendingPurchaseId;
+                    _lastCompletedOperationId = _pendingOperationId;
+                    _pendingOperationId = string.Empty;
+                    _pendingPurchaseId = string.Empty;
+                    return true;
+                }
+
                 return false;
             }
+            catch (CloudCodeRateLimitedException ex)
+            {
+                Debug.LogWarning($"[Economia] Límite Cloud Code; el reintento conservará el mismo idOperacion. Espera {ex.RetryAfter} s. {ex.Reason}");
+                return false;
+            }
+            catch (CloudCodeException ex)
+            {
+                // Se mantiene el GUID por si la primera petición sí llegó al servidor.
+                Debug.LogError($"[Economia] Falló la compra ({ex.Reason}); el siguiente intento conservará el idOperacion: {ex.Message}");
+                return false;
+            }
+            catch (CloudSaveException ex)
+            {
+                Debug.LogError($"[Economia] La compra llegó al servidor, pero no se refrescó Protected ({ex.Reason}): {ex.Message}");
+                return false;
+            }
+            catch (RequestFailedException ex)
+            {
+                // Se conserva el GUID: una respuesta perdida no debe convertirse en un cobro doble.
+                Debug.LogError($"[Economia] Falló la petición ({ex.ErrorCode}); el siguiente intento conservará el idOperacion: {ex.Message}");
+                return false;
+            }
+            finally
+            {
+                _isCalling = false;
+            }
         }
 
-        // Métodos puente con 'void' para que Unity los muestre en los botones
-        public void ComprarGuerrero()
+        public void ComprarGuerrero() => _ = RealizarCompra("COMPRA_GUERRERO");
+        public void ComprarCajaBasica() => _ = RealizarCompra("COMPRA_CAJA_BASICA");
+
+        /// <summary>Reenvía la última compra aceptada con el mismo id para demostrar la idempotencia.</summary>
+        public void ReenviarUltimaCompra()
         {
-            _ = RealizarCompra("COMPRA_GUERRERO");
-            Debug.Log("[Economia] Intentando realizar compra: COMPRA_GUERRERO");
+            _ = ReenviarUltimaCompraAsync();
         }
 
-        public void ComprarCajaBasica()
+        public async Task<bool> ReenviarUltimaCompraAsync()
         {
-            _ = RealizarCompra("COMPRA_CAJA_BASICA");
-            Debug.Log("[Economia] Intentando realizar compra: COMPRA_CAJA_BASICA");
+            if (_isCalling || string.IsNullOrEmpty(_lastCompletedOperationId))
+            {
+                Debug.LogWarning("[Economia] Todavía no hay una compra que se pueda repetir.");
+                return false;
+            }
+
+            _pendingPurchaseId = _lastCompletedPurchaseId;
+            _pendingOperationId = _lastCompletedOperationId;
+            Debug.Log($"[Economia] Reenviando {_pendingPurchaseId} con idOperacion {_pendingOperationId}.");
+            return await RealizarCompra(_lastCompletedPurchaseId);
         }
+
+        private async Task RefrescarDesdeProtegido()
+        {
+            var keys = new HashSet<string> { BalanceKey, InventoryKey };
+            var options = new LoadOptions(new ProtectedReadAccessClassOptions());
+            var data = await CloudSaveSdk.Instance.Data.Player.LoadAsync(keys, options);
+
+            if (data.TryGetValue(BalanceKey, out var balance))
+                Saldos = balance.Value.GetAs<SaldosJugador>();
+            if (data.TryGetValue(InventoryKey, out var inventory))
+                Inventario = inventory.Value.GetAs<InventarioJugador>();
+
+            Saldos ??= new SaldosJugador();
+            Inventario ??= new InventarioJugador();
+            Debug.Log($"[Economia] Estado leído de Protected: {Saldos.monedas.Count} saldos, {Inventario.heroes.Count} héroes.");
+        }
+
+        private bool IsReady =>
+            UnityServices.State == ServicesInitializationState.Initialized &&
+            AuthenticationService.Instance.IsSignedIn;
     }
-
 }

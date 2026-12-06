@@ -78,6 +78,8 @@ namespace Cloud2026.EditorTools
                 typeof(UGSCloudCodeService),
                 typeof(UGSTurnMatchService),
                 typeof(UGSCloudSaveService),
+                typeof(UGSRemoteConfigService),
+                typeof(UGSEconomiaService),
                 typeof(GameBootstrap));
 
             var serialized = new SerializedObject(go.GetComponent<GameBootstrap>());
@@ -85,6 +87,8 @@ namespace Cloud2026.EditorTools
             UiFactory.Wire(serialized, "cloudCodeService", go.GetComponent<UGSCloudCodeService>());
             UiFactory.Wire(serialized, "turnMatchService", go.GetComponent<UGSTurnMatchService>());
             UiFactory.Wire(serialized, "cloudSaveService", go.GetComponent<UGSCloudSaveService>());
+            UiFactory.Wire(serialized, "economiaService", go.GetComponent<UGSEconomiaService>());
+            UiFactory.Wire(serialized, "remoteConfigService", go.GetComponent<UGSRemoteConfigService>());
             serialized.FindProperty("autoLoginAnonymous").boolValue = false;
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
@@ -106,7 +110,12 @@ namespace Cloud2026.EditorTools
             // que SerializedObject pueda escribir en ellos.
             var partidaRoot = BuildPartidaRoot(canvasTransform, resources);
             var perfilRoot = BuildPerfilRoot(canvasTransform, resources);
-            var loginRoot = BuildLoginRoot(canvasTransform, resources, partidaRoot, perfilRoot);
+            var tiendaRoot = BuildTiendaRoot(canvasTransform, resources);
+            var loginRoot = BuildLoginRoot(canvasTransform, resources, partidaRoot, perfilRoot, tiendaRoot);
+
+            var storeSerialized = new SerializedObject(tiendaRoot.GetComponent<UGSTiendaPanel>());
+            UiFactory.Wire(storeSerialized, "mainMenuRoot", loginRoot);
+            storeSerialized.ApplyModifiedPropertiesWithoutUndo();
 
             var turnMatchPanel = partidaRoot.GetComponent<TurnMatchPanel>();
             var partidaSerialized = new SerializedObject(turnMatchPanel);
@@ -122,12 +131,14 @@ namespace Cloud2026.EditorTools
 
             partidaRoot.SetActive(false);
             perfilRoot.SetActive(false);
+            tiendaRoot.SetActive(false);
         }
 
         // --- Login + Menú principal -----------------------------------------
 
         private static GameObject BuildLoginRoot(
-            Transform parent, TMP_DefaultControls.Resources resources, GameObject partidaRoot, GameObject perfilRoot)
+            Transform parent, TMP_DefaultControls.Resources resources, GameObject partidaRoot, GameObject perfilRoot,
+            GameObject tiendaRoot)
         {
             var root = UiFactory.CreatePanel(parent, "LoginRoot", PanelWidth, withBackground: true);
 
@@ -140,7 +151,8 @@ namespace Cloud2026.EditorTools
             var loggedIn = BuildLoggedInPanel(root.transform, resources,
                 out var playerIdText, out var accountStateText, out var linkGroup,
                 out var linkUsernameInput, out var linkPasswordInput, out var linkButton, out var linkWithUnityButton,
-                out var playButton, out var viewProfileButton, out var signOutButton, out var newGuestButton);
+                out var playButton, out var viewProfileButton, out var storeButton,
+                out var signOutButton, out var newGuestButton);
 
             // "Ver perfil" no pasa por AnonymousLoginUI (que sólo conoce UN
             // gameplayRoot, el de "Jugar"): se engancha aquí como listener
@@ -148,6 +160,8 @@ namespace Cloud2026.EditorTools
             // el Inspector.
             UnityEventTools.AddBoolPersistentListener(viewProfileButton.onClick, root.SetActive, false);
             UnityEventTools.AddBoolPersistentListener(viewProfileButton.onClick, perfilRoot.SetActive, true);
+            UnityEventTools.AddBoolPersistentListener(storeButton.onClick, root.SetActive, false);
+            UnityEventTools.AddBoolPersistentListener(storeButton.onClick, tiendaRoot.SetActive, true);
 
             // Compartidos entre AnonymousLoginUI y AccountUI: una sola línea de
             // estado y un solo spinner para toda el área de login, no una por
@@ -229,6 +243,7 @@ namespace Cloud2026.EditorTools
             out TMP_InputField linkPasswordInput, out UnityEngine.UI.Button linkButton,
             out UnityEngine.UI.Button linkWithUnityButton,
             out UnityEngine.UI.Button playButton, out UnityEngine.UI.Button viewProfileButton,
+            out UnityEngine.UI.Button storeButton,
             out UnityEngine.UI.Button signOutButton, out UnityEngine.UI.Button newGuestButton)
         {
             var panel = UiFactory.CreatePanel(parent, "LoggedInPanel", PanelWidth - 40f, withBackground: false);
@@ -241,6 +256,7 @@ namespace Cloud2026.EditorTools
 
             playButton = UiFactory.CreateButton(panel.transform, resources, "PlayButton", "Jugar partida", 72f, 30f);
             viewProfileButton = UiFactory.CreateButton(panel.transform, resources, "ViewProfileButton", "Ver perfil", 56f, 24f);
+            storeButton = UiFactory.CreateButton(panel.transform, resources, "StoreButton", "Tienda segura", 56f, 24f);
             signOutButton = UiFactory.CreateButton(panel.transform, resources, "SignOutButton", "Cerrar sesión", 48f, 20f);
             newGuestButton = UiFactory.CreateButton(panel.transform, resources, "NewGuestButton", "Nuevo invitado", 48f, 20f);
 
@@ -265,6 +281,37 @@ namespace Cloud2026.EditorTools
             linkWithUnityButton = UiFactory.CreateButton(group.transform, resources, "LinkWithUnityButton", "Vincular con Unity");
 
             return group;
+        }
+
+        private static GameObject BuildTiendaRoot(Transform parent, TMP_DefaultControls.Resources resources)
+        {
+            var root = UiFactory.CreatePanel(parent, "TiendaRoot", PanelWidth, withBackground: true);
+            var panel = root.AddComponent<UGSTiendaPanel>();
+            UiFactory.CreateText(root.transform, resources, "Title", "Tienda segura · Cloud Code", 38f, 54f, Color.white);
+            var balances = UiFactory.CreateText(root.transform, resources, "ProtectedBalances", "Consultando saldos…", 22f, 52f, UiFactory.SubtleText);
+            var inventory = UiFactory.CreateText(root.transform, resources, "ProtectedInventory", "Consultando inventario…", 20f, 90f, UiFactory.SubtleText);
+            var buyHero = UiFactory.CreateButton(root.transform, resources, "BuyHeroButton", "Comprar guerrero", 52f, 24f);
+            var buyBox = UiFactory.CreateButton(root.transform, resources, "BuyBoxButton", "Comprar caja básica", 52f, 24f);
+            var retry = UiFactory.CreateButton(root.transform, resources, "RetryPurchaseButton", "Reenviar última compra (mismo idOperacion)", 52f, 22f);
+            var status = UiFactory.CreateText(root.transform, resources, "StoreStatus", "", 18f, 58f, UiFactory.SubtleText);
+            var back = UiFactory.CreateButton(root.transform, resources, "BackToMenuButton", "Volver al menú", 46f, 20f);
+
+            var serialized = new SerializedObject(panel);
+            UiFactory.Wire(serialized, "economiaService", Object.FindFirstObjectByType<UGSEconomiaService>());
+            UiFactory.Wire(serialized, "balanceText", balances);
+            UiFactory.Wire(serialized, "inventoryText", inventory);
+            UiFactory.Wire(serialized, "statusText", status);
+            UiFactory.Wire(serialized, "buyHeroButton", buyHero);
+            UiFactory.Wire(serialized, "buyBoxButton", buyBox);
+            UiFactory.Wire(serialized, "retryButton", retry);
+            UiFactory.Wire(serialized, "backButton", back);
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+
+            UnityEventTools.AddPersistentListener(buyHero.onClick, panel.ComprarGuerrero);
+            UnityEventTools.AddPersistentListener(buyBox.onClick, panel.ComprarCajaBasica);
+            UnityEventTools.AddPersistentListener(retry.onClick, panel.ReintentarUltimaCompra);
+            UnityEventTools.AddPersistentListener(back.onClick, panel.VolverAlMenu);
+            return root;
         }
 
         private static GameObject BuildLoadingIndicator(Transform parent)

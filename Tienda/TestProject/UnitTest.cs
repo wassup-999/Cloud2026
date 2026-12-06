@@ -1,15 +1,27 @@
-﻿using HelloWorld;
+using Tienda;
 
 namespace TestProject;
 
 public class Tests
 {
     [Test]
-    public void TestHelloWorld()
+    public void RepeatedOperationReturnsTheOriginalPurchaseResult()
     {
-        var module = new MyModule(null, null);
-        var helloAnon = module.Hello("Anon");
-        Assert.That(helloAnon, Is.Not.Null);
-        Assert.That(helloAnon, Is.EqualTo("Hello, Anon!"));
+        var original = new ResultadoCompra
+        {
+            Exito = true,
+            PlayerId = "player-1",
+            IdCompra = "COMPRA_GUERRERO",
+            Heroe = "HEROE_GUERRERO",
+            Moneda = "oro",
+            Saldo = 25
+        };
+
+        var repeated = original.AsRepeated();
+
+        Assert.That(repeated.Exito, Is.True);
+        Assert.That(repeated.Repetida, Is.True);
+        Assert.That(repeated.Saldo, Is.EqualTo(25));
+        Assert.That(repeated.Heroe, Is.EqualTo("HEROE_GUERRERO"));
     }
 }

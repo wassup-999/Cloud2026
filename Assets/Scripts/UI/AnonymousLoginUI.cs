@@ -175,8 +175,7 @@ namespace Cloud2026.UI
             SetBusyState(true);
             SetStatus("Creando nuevo perfil de invitado...", Color.white);
 
-            _authService.SignOut(clearCredentials: true);
-            bool success = await _authService.SignInAnonymouslyAsync();
+            bool success = await _authService.CreateNewGuestAsync();
 
             SetBusyState(false);
             if (success)
@@ -203,6 +202,11 @@ namespace Cloud2026.UI
         {
             SetStatus("¡Bienvenido!", new Color(0.2f, 0.9f, 0.3f));
             UpdateUIState();
+            var economyService = FindFirstObjectByType<UGSEconomiaService>();
+            if (economyService != null)
+            {
+                _ = economyService.CargarEconomia();
+            }
         }
 
         private void HandleSignedOut()

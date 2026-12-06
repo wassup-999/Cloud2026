@@ -49,6 +49,8 @@ namespace Cloud2026.Tests
                 return Task.FromResult(true);
             }
 
+            public Task<bool> CreateNewGuestAsync() => SignInAnonymouslyAsync();
+
             public void SignOut(bool clearCredentials = false)
             {
                 IsSignedIn = false;
