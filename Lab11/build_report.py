@@ -22,7 +22,7 @@ if heading is not None:
         conclusions = [
             "El servidor aplica los cambios de trofeos al estado protegido y publica después el total en un leaderboard configurado con keepLatest.",
             "El cliente ya dispone de consultas para el top 10, el propio puesto, los vecinos y la vista de temporada; la autenticación UGS y la tabla remota son necesarias para verificarlas en ejecución.",
-            "La política Access Control y los archivos de despliegue están preparados. No se afirma que estén activos en el Dashboard: la CLI local reportó que no tiene credenciales configuradas."
+            "La tabla trofeos_dvsc se creó en el Dashboard de production y se verificaron los niveles Bronce, Plata y Oro. El despliegue de Cloud Code, Remote Config y Access Control sigue pendiente: ugs status local no encuentra credenciales."
         ]
         first = Paragraph(first_xml, heading._parent)
         previous = None
@@ -38,7 +38,7 @@ doc.add_paragraph("Se prepararon localmente el módulo, la tabla, la política d
 
 doc.add_heading("Resultado de implementación local", level=2)
 items = [
-    "La tabla trofeos_dvsc.lb especifica orden descendente, keepLatest, reinicio mensual desde 1 de enero de 2027 y archivo de temporada; los niveles son Oro, Plata y Bronce.",
+    "La tabla trofeos_dvsc existe en el Dashboard de production con orden descendente, Latest score, reinicio mensual desde 1 de enero de 2027 a las 05:00 UTC y niveles Bronce (mínimo), Plata (100) y Oro (200).",
     "ResolverCombate guarda el estado protegido y luego publica el total de trofeos con token de servicio. Si el envío falla, devuelve puesto 0 y conserva el combate guardado para resincronizar en una batalla posterior.",
     "ReglasRanking.CambioDeTrofeos suma la recompensa rival por victoria, resta la mitad por derrota y limita el saldo a cero.",
     "Unity incluye consultas top 10, posición propia, rango vecino de ±5 y la función Cloud Code VistaTemporada. Actualiza el nombre a Ana una sola vez por instalación.",
@@ -58,16 +58,17 @@ for cell, value in zip(table.rows[0].cells, headers):
     shd = OxmlElement("w:shd"); shd.set(qn("w:fill"), "24364B"); cell._tc.get_or_add_tcPr().append(shd)
 rows = [
     ("ugs status", "Sin credenciales configuradas", "Iniciar ugs login con la clave existente en PowerShell local."),
-    ("Leaderboard + Remote Config", "Archivos listos; no desplegados", "Desplegar trofeos_dvsc.lb y S11-temporada.rc; confirmar tabla con ugs leaderboards get."),
+    ("Leaderboard", "Creado en Dashboard; tabla y niveles verificados", "Capturar evidencia desde Dashboard/Entries tras publicar puntuaciones de prueba."),
+    ("Remote Config + Cloud Code", "Archivos listos; no desplegados", "Autenticar la CLI local con la clave existente y desplegar S11-temporada.rc y el módulo Tienda."),
     ("Access Control", "Política lista; no desplegada", "Aplicar solo después de probar escrituras directas y confirmar que no impide nombres de jugador."),
     ("Prueba con varios jugadores", "Pendiente", "Cuatro identidades anónimas, capturas de Dashboard Entries y consulta del cliente."),
-    ("Capturas remotas", "Pendiente", "Dashboard y consola UGS requieren sesión autenticada y la tabla desplegada.")
+    ("Capturas remotas", "Tabla y niveles verificados; faltan las entradas y el cliente conectado", "Publicar módulo, añadir cuatro cuentas de prueba y capturar Entries/consola del juego.")
 ]
 for row in rows:
     cells = table.add_row().cells
     for cell, value in zip(cells, row): cell.text = value; cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
 
-doc.add_paragraph("Para continuar con la clave existente, autentica `ugs login` → `Service Account` en la terminal local y verifica `ugs status`. No escribas ni envíes el secreto por este chat. Después se pueden desplegar los tres archivos, validar la función y tomar las capturas reales requeridas por los pasos de la guía.")
+doc.add_paragraph("La tabla remota ya se creó desde el Dashboard y se verificó su configuración y sus tres niveles. Para completar la verificación multiusuario y la publicación del resto de servicios, inicia `ugs login` → `Service Account` en PowerShell local usando la clave existente y comprueba `ugs status`. El estado local de esta sesión sigue indicando que no encuentra credenciales. No escribas ni envíes el secreto por este chat.")
 
 def add_figure(relative, caption):
     p = doc.add_paragraph(); p.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -76,7 +77,7 @@ def add_figure(relative, caption):
     for run in c.runs: run.italic = True; run.font.size = Pt(9)
 
 doc.add_page_break(); doc.add_heading("Evidencia local del código y la configuración", level=2)
-doc.add_paragraph("Las figuras siguientes muestran extractos de archivos fuente/configuración generados desde el proyecto. La guía también solicita capturas del Dashboard y de las pruebas multiusuario; esas evidencias se añadirán después de desplegar con la CLI autenticada.")
+doc.add_paragraph("Las figuras siguientes muestran extractos de archivos fuente/configuración generados desde el proyecto y el panel de juego en Unity. La tabla se creó y sus niveles se comprobaron en Dashboard; las capturas de Entries y de la ejecución multiusuario quedan pendientes porque todavía no hay módulo Cloud Code publicado ni puntuaciones de prueba.")
 figures = [
     ("Lab11/evidence/interfaz-ranking.png", "Figura 1. Panel del ranking en Unity. La consulta indica que falta autenticar/desplegar servicios; no representa entradas de nube."),
     ("Lab11/evidence/tabla-trofeos.png", "Figura 2. Tabla trofeos_dvsc: keepLatest, descenso, temporada y niveles."),
