@@ -11,7 +11,7 @@ d.add_paragraph('Corte local: 6 de diciembre de 2026. Se conserva la guía origi
 for title,body in [
 ('Seguridad','Cloud Code es autoridad para economía/combate; los datos principales pasan por Protected Cloud Save. No se incluyen secretos en archivos del entregable. El cliente requiere consentimiento explícito para habilitar Analytics. Pendiente verificar con token real que los writes directos a Protected fallen y auditar roles/logs en el Dashboard.'),
 ('Escalabilidad','Modelo por lectura del código: para p combates, CS reads 4+2p, Remote Config 1+2p, CS writes p+1 compra, leaderboard p y Cloud Code 2+p invocaciones. No hay medición de métricas estructuradas ni prueba de carga de este corte.'),
-('Resiliencia','La economía conserva recibos por idOperacion con límite de 20; reintentos más allá de ese límite requieren política temporal. El test runner compila pero se bloquea al comenzar descubrimiento de pruebas. Las mediciones de red mala, carga, carrera y rollback permanecen pendientes.'),
+('Resiliencia','La economía conserva recibos por idOperacion con límite de 20; reintentos más allá de ese límite requieren política temporal. Unity EditMode pasó 43/43 pruebas el 6 de diciembre de 2026. La suite NUnit independiente de Cloud Code y las mediciones de red mala, carga, carrera y rollback permanecen pendientes.'),
 ('Deuda técnica','La matriz de cierre está en reporte-tecnico-final.md. Los faltantes de mayor prioridad son la verificación real de Access Control, instrumentación Metricas, arreglo del runner y despliegue/verificación de development.')]:
  d.add_heading(title,1); d.add_paragraph(body)
 d.add_heading('Arquitectura y demostración',1)
@@ -25,8 +25,8 @@ slides=[
 ('1. Problema','Proteger economía y resultados del cliente; habilitar LiveOps y analítica con consentimiento.'),
 ('2. Arquitectura','Unity cliente → Cloud Code Tienda → Protected Cloud Save. Remote Config sirve valores; Leaderboards se actualiza después. Analytics requiere consentimiento. Ver arquitectura-actual.mmd.'),
 ('3. Demostración','Guion: combate + reintento idéntico; mostrar que parámetros manipulados no son autoridad; revisar Protected. Evento LiveOps requiere override habilitado en Dashboard.'),
-('4. Evidencia disponible','Conteos son lectura del código, no métricas observadas. Tests compilaron pero el runner se detuvo al descubrir pruebas. Sin stress/latencia medidos en esta sesión.'),
-('5. Qué haría distinto','Instrumentar Metricas sin datos personales; arreglar runner; desplegar dev con test gate; medir carga y red; fijar retención de recibos; validar roles y logs en Dashboard.')]
+('4. Evidencia disponible','Unity EditMode pasó 43/43 pruebas. Esto no es la suite NUnit de Cloud Code, que sigue pendiente. Conteos son lectura del código, no métricas observadas. Sin stress/latencia medidos en esta sesión.'),
+('5. Qué haría distinto','Instrumentar Metricas sin datos personales; diagnosticar la suite NUnit de Cloud Code; desplegar dev con test gate; medir carga y red; fijar retención de recibos; validar roles y logs en Dashboard.')]
 for title,body in slides:
  slide=ppt.slides.add_slide(ppt.slide_layouts[6]); bg=slide.background.fill; bg.solid(); bg.fore_color.rgb=RGBColor(18,35,58)
  box=slide.shapes.add_textbox(PptInches(.8),PptInches(.7),PptInches(11.8),PptInches(1.1)); tf=box.text_frame; tf.text=title

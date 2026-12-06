@@ -11,10 +11,10 @@ Pendiente de evidencia de servicio: intento de escritura directa a Protected, re
 Conteos analíticos del código para sesión de p combates: CS reads 4 + 2p, RC reads 1 + 2p, CS writes p + 1 compra, leaderboard p, Cloud Code invocaciones 2 + p. No están confirmados por logs estructurados: el módulo aún carece de wrapper Metricas instrumentado en los tres endpoints. Para tres combates/10 000 sesiones resulta 100 000 lecturas CS, 40 000 escrituras CS, 70 000 lecturas RC y 50 000 invocaciones Cloud Code, sin sumar otros servicios ni almacenamiento. No se hizo prueba de carga.
 
 ## Resiliencia
-Las compras y combates aceptan idOperacion y conservan recibos limitados a 20 operaciones; la repetición puede recuperar resultado, pero la ventana de 20 operaciones es un límite explícito. La escritura de ranking va después del estado protegido y no forma transacción global. Las pruebas unitarias de esta sesión no terminaron: el runner se detuvo después de reconocer un ensamblado. No se midió latencia, pérdida, concurrencia ni arranque en frío.
+Las compras y combates aceptan idOperacion y conservan recibos limitados a 20 operaciones; la repetición puede recuperar resultado, pero la ventana de 20 operaciones es un límite explícito. La escritura de ranking va después del estado protegido y no forma transacción global. Unity EditMode pasó 43/43 pruebas el 6 de diciembre de 2026; esto no valida la suite NUnit independiente de Cloud Code, que aún requiere diagnóstico. No se midió latencia, pérdida, concurrencia ni arranque en frío.
 
 ## Deuda y acciones para cerrar
-1. Reparar runner NUnit y ejecutar suite; conectar test gate con el pipeline.
+1. Diagnosticar y ejecutar la suite NUnit independiente de Cloud Code; conectar test gate con el pipeline.
 2. Completar 6 llaves RC ausentes de S05/S06 y añadir verificación segura de versión/REST en development.
 3. Implementar y medir Metricas sin player IDs, añadir bot de carga y definir retención temporal de recibos.
 4. En Dashboard comprobar Access Control, roles, logs, Analytics schemas y configuración de overrides.

@@ -53,11 +53,11 @@ function base(title,subtitle){
  const s=base('4. Qué muestran las pruebas','Los conteos del código no sustituyen métricas del entorno');
  text(s,'Formula','Para p combates: CS reads = 4 + 2p\nRC reads = 1 + 2p\nCS writes = p + 1 compra\nCloud Code invocations = 2 + p',{left:90,top:232,width:700,height:255},'21pt',C.white);
  const panel=s.shapes.add({name:'Estado NUnit',geometry:'rect',position:{left:840,top:236,width:340,height:240},fill:C.blue,line:{style:'solid',fill:C.teal,width:1}});
- text(s,'Test caveat','NUnit compiló, pero el runner se detuvo al descubrir pruebas. No hay p95 ni carga cloud medidos.',{left:865,top:270,width:290,height:160},'18pt',C.white);
+ text(s,'Test caveat','Unity EditMode: 43/43 pasaron. La suite NUnit de Cloud Code sigue pendiente. No hay p95 ni carga cloud medidos.',{left:865,top:270,width:290,height:160},'18pt',C.white);
 }
 {
  const s=base('5. Acciones para cerrar','Completar mediciones antes de afirmar disponibilidad o escala');
- text(s,'Body','Investigar el bloqueo de NUnit y activar el test gate.\n\nAñadir métricas sin PlayerId y definir retención temporal de recibos.\n\nMedir pérdida de red, carga, carrera de compras, rollback y control de acceso en development.',{left:90,top:222,width:1080,height:365},'21pt',C.white);
+ text(s,'Body','Diagnosticar la suite NUnit independiente y activar el test gate.\n\nAñadir métricas sin PlayerId y definir retención temporal de recibos.\n\nMedir pérdida de red, carga, carrera de compras, rollback y control de acceso en development.',{left:90,top:222,width:1080,height:365},'21pt',C.white);
 }
 for(let i=0;i<presentation.slides.items.length;i++){
  const png=await presentation.export({slide:presentation.slides.items[i],format:'png',scale:1});

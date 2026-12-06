@@ -2,16 +2,16 @@
 
 Convención: `snake_case`, español, sustantivo + participio. El SDK permanece sin recolección hasta que el jugador acepta el consentimiento. No se envía información personal como parámetro.
 
-| Evento | Parámetros | Punto de registro |
-|---|---|---|
-| `juego_iniciado` | — | al aceptar consentimiento e iniciar Analytics |
-| `tutorial_completado` | `segundos` entero | `Telemetria.RegistrarTutorialCompletado` al terminar el tutorial |
-| `primer_combate_iniciado` | `nivel_rival` entero | respuesta autoritativa del primer combate por cuenta |
-| `combate_iniciado` | `nivel_rival` entero | respuesta autoritativa del combate |
-| `combate_ganado` | `heroe` string, `nivel_rival` entero, `turnos` entero | resultado de Cloud Code |
-| `combate_perdido` | `heroe` string, `nivel_rival` entero, `turnos` entero | resultado de Cloud Code |
-| `tienda_abierta` | `origen` string | apertura del panel |
-| `personaje_comprado` | `heroe` string, `moneda` string, `precio` entero | recibo de compra de Cloud Code |
-| `compra_fallida_sin_fondos` | `heroe` string, `faltante` entero | rechazo por fondos insuficientes |
+| Evento | Parámetros | Punto de registro | Estado en Dashboard / development |
+|---|---|---|---|
+| `juego_iniciado` | — | al aceptar consentimiento e iniciar Analytics | Creado y habilitado |
+| `tutorial_completado` | `segundos` entero | `Telemetria.RegistrarTutorialCompletado` al terminar el tutorial | Creado y habilitado; vinculado a `segundos` |
+| `primer_combate_iniciado` | `nivel_rival` entero | respuesta autoritativa del primer combate por cuenta | Pendiente |
+| `combate_iniciado` | `nivel_rival` entero | respuesta autoritativa del combate | Pendiente |
+| `combate_ganado` | `heroe` string, `nivel_rival` entero, `turnos` entero | resultado de Cloud Code | Pendiente |
+| `combate_perdido` | `heroe` string, `nivel_rival` entero, `turnos` entero | resultado de Cloud Code | Pendiente |
+| `tienda_abierta` | `origen` string | apertura del panel | Pendiente |
+| `personaje_comprado` | `heroe` string, `moneda` string, `precio` entero | recibo de compra de Cloud Code | Pendiente |
+| `compra_fallida_sin_fondos` | `heroe` string, `faltante` entero | rechazo por fondos insuficientes | Pendiente |
 
-**Limitaciones de esta entrega:** los esquemas y parámetros deben crearse/habilitarse en Analytics Event Manager. Funnels y Data Explorer requieren una sesión Dashboard y datos aceptados por el esquema. No se incorporan conteos ni capturas de Dashboard inventados. `tutorial_completado` queda como método listo para invocar porque el proyecto actual no implementa un flujo de tutorial.
+**Estado de Dashboard (6 de diciembre de 2026):** se verificaron los ocho parámetros personalizados: `heroe`, `origen`, `moneda` (STRING), `nivel_rival`, `turnos`, `segundos`, `precio`, `faltante` (INTEGER). Se crearon y habilitaron dos de los nueve esquemas: `juego_iniciado` y `tutorial_completado` (este último vinculado a `segundos`). Quedan siete esquemas, recepción/validación de eventos, funnel y reporte de Data Explorer. No se inventan conteos. `tutorial_completado` tiene un método y esquema listos, pero el proyecto actual no implementa un flujo de tutorial que lo invoque.

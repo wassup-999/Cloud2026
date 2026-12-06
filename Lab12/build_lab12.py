@@ -17,12 +17,25 @@ for p in [
     'Lectura en vivo: VistaEvento devuelve el estado y segundos restantes. EventoLiveOps consulta cada 15 segundos y la tienda muestra estado, descuento y contador.',
     'Bono: ReclamarBonusBienvenida calcula el nivel desde perfil Protected, consulta el monto del servidor y registra el reclamo en Protected con control de escritura. El cliente no envía cantidad, moneda ni playerId.',
     'Prueba local de compilación: dotnet build Tienda/Project/Tienda.csproj --no-restore terminó con 0 errores. El endpoint de bono presenta dos advertencias anulables de write-lock, que dependen de si el jugador aún no tiene el ítem protegido.',
+    'Prueba de Unity Editor: 43/43 pruebas EditMode pasaron el 6 de diciembre de 2026. Es la suite del proyecto Unity; no sustituye pruebas de integración contra UGS.',
 ]: doc.add_paragraph('• ' + p)
+doc.add_heading('Evidencia remota verificada', 1)
+doc.add_paragraph('Unity Dashboard → Cloud Code → Módulos de C# → Tienda, entorno development. La captura confirma el módulo publicado con 10 endpoints. La salida de terminal aportada por el usuario confirma que `ugs deploy .\\Tienda.sln` terminó correctamente en development. En cambio, la captura de Remote Config presenta el estado vacío para Configs; no acredita que campana_evento ni bonus_bienvenida estén publicadas. Por ello, el despliegue de las dos configuraciones base y los overrides quedan pendientes.')
+evidence = ROOT / 'Lab12' / 'Evidence' / '2026-12-06_Tienda-CloudCode-development.jpg'
+if evidence.exists():
+    doc.add_picture(str(evidence), width=Inches(6.5))
+    cap = doc.add_paragraph('Figura. Módulo Tienda publicado en development; la tabla informa 10 endpoints.')
+    cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
+rc_evidence = ROOT / 'Lab12' / 'Evidence' / '2026-12-06_RemoteConfig-keys-development.png'
+if rc_evidence.exists():
+    doc.add_picture(str(rc_evidence), width=Inches(6.5))
+    cap = doc.add_paragraph('Figura. Remote Config en development muestra el estado vacío de Configs; las claves base aún no aparecen como publicadas en esta evidencia.')
+    cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
 doc.add_heading('Evidencias y verificaciones pendientes', 1)
 table=doc.add_table(rows=1, cols=3); table.style='Table Grid'
 for c,t in zip(table.rows[0].cells,['Paso','Evidencia local incluida','Estado externo']): c.text=t
 rows=[
-('1–4','Fuentes C# y archivos JSON/RC incluidos en ZIP','Código revisado; sin despliegue UGS verificado en esta sesión'),
+('1–4','Fuentes C#/RC y capturas del módulo Tienda y Remote Config','Módulo Tienda publicado en development. Las dos claves base no aparecen en Configs; invocaciones funcionales y uso desde cliente pendientes'),
 ('5','JSON del override con ventana UTC 2027-01-01 17:05–17:12','Crear/habilitar el override en Dashboard pendiente'),
 ('6–7','EventoLiveOps y actualización del panel de tienda','Prueba Play y cambio en vivo/video pendiente'),
 ('8','Endpoint protegido y configuraciones base','Segmento JEXL y override de bienvenida pendiente en Dashboard'),
@@ -45,7 +58,7 @@ for row in [
     for c,x in zip(cells,row): c.text=x
 doc.add_heading('Pasos reproducibles para cerrar la evidencia de nube', 1)
 for s in [
-    'Desplegar Tienda.sln y los dos archivos RC en el proyecto y entorno correctos; capturar terminal sin credenciales.',
+    'Desplegar las dos configuraciones Remote Config en Cloud2026 (1)/development; la captura actual de Configs no muestra claves. Después guardar la salida de CLI sin credenciales junto con la verificación del proyecto y entorno.',
     'En Dashboard crear y habilitar el override festival con las mismas horas UTC del JSON; capturar la programación y la lista de overrides.',
     'Crear el override de bienvenida con segmentación de jugador nuevo y cantidad 150 ORO; verificar dos cuentas sin incluir identificadores personales en las capturas.',
     'En Play medir aparición y apagado (intervalo esperado de hasta 15 s), actualizar contador/precio y probar el reclamo una vez, repetición y perfil no elegible. Grabar video real del cambio en vivo.',
