@@ -39,6 +39,12 @@ namespace Cloud2026.Services
         public string Heroe;
         public string Moneda;
         public int Saldo;
+        public int Precio;
+        public int Faltante;
+    }
+    [Serializable] public class ResultadoBonusBienvenida
+    {
+        public bool Exito; public string Mensaje; public string Moneda; public int Cantidad; public int Saldo;
     }
 
     [Serializable] public class RespuestaHoraServidor
@@ -235,6 +241,24 @@ namespace Cloud2026.Services
 
         public void ComprarGuerrero() => _ = RealizarCompra("COMPRA_GUERRERO");
         public void ComprarCajaBasica() => _ = RealizarCompra("COMPRA_CAJA_BASICA");
+
+        public async Task<ResultadoBonusBienvenida> ReclamarBonusBienvenidaAsync()
+        {
+            if (!IsReady) return new ResultadoBonusBienvenida { Mensaje = "Inicia sesión antes de reclamar el bono." };
+            try
+            {
+                await CargarEconomia();
+                var result = await CloudCodeSdk.Instance.CallModuleEndpointAsync<ResultadoBonusBienvenida>(
+                    ModuleName, "ReclamarBonusBienvenida", null);
+                if (result?.Exito == true) await RefrescarDesdeProtegido();
+                return result ?? new ResultadoBonusBienvenida { Mensaje = "Cloud Code devolvió una respuesta vacía." };
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError("[Economia] Falló el bono de bienvenida: " + exception.Message);
+                return new ResultadoBonusBienvenida { Mensaje = "No se pudo reclamar el bono." };
+            }
+        }
 
         /// <summary>Reenvía la última compra aceptada con el mismo id para demostrar la idempotencia.</summary>
         public void ReenviarUltimaCompra()

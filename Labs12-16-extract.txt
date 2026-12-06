@@ -1,0 +1,367 @@
+
+===== LAB 12 =====
+12
+Automatización de Eventos y Campañas Calendarizadas
+Michael Montgomery Rosell
+Desarrollo de Videojuegos en Soluciones Cloud
+4-C26-A
+Capacidades
+Capacidad terminal:
+Diseña y automatiza una campaña festiva modificando dinámicamente las tiendas y mecánicas en caliente.
+
+Sub-componentes:
+- Crea disparadores y calendarizadores en la configuración remota del proyecto.
+- Modifica tiendas y tablas de botín específicas de un evento.
+- Activa y desactiva de forma calendarizada un evento estacional comprobando el cambio inmediato en el cliente.
+Seguridad
+En este laboratorio está prohibida la manipulación del hardware y de las
+conexiones eléctricas o de red de los equipos. No se permite el consumo de
+alimentos ni bebidas en las estaciones de trabajo.
+Ubicar mochilas y maletines en el lugar destinado para ello, de modo que no
+obstruyan el paso ni las salidas.
+Al terminar la sesión, cerrar las sesiones abiertas en el equipo —incluida
+la del dashboard de la plataforma cloud— y dejar la estación de trabajo y la
+silla limpias y ordenadas.
+Fundamento teórico
+Revisar, antes de iniciar el laboratorio, el material de la sesión de aula de
+la semana correspondiente y los recursos audiovisuales publicados para esa
+semana en el aula virtual. Cada laboratorio implementa lo que la sesión de
+aula presentó: sin ese repaso, el tiempo de laboratorio se va en entender el
+concepto en vez de en construirlo.
+Normas empleadas
+Las credenciales y claves de API del proyecto son personales y no se
+comparten ni se suben a repositorios públicos. Cualquier clave expuesta debe
+rotarse de inmediato y comunicarse al docente.
+Recursos
+Cada estudiante trabaja con una computadora del laboratorio con el motor
+Unity y un editor de código instalados, y con acceso a internet estable: los
+laboratorios del curso operan contra servicios en la nube y sin conexión no
+se pueden desarrollar.
+Cada estudiante dispone de su propia cuenta y organización en la plataforma
+de servicios cloud del curso, creada en el laboratorio de la semana 1.
+Los enunciados, los proyectos base y la entrega de los trabajos se gestionan
+a través del aula virtual (Canvas). Los entregables se nombran con el formato
+ApellidoNombre_LabNN, salvo los de equipo, que usan Equipo_NN_LabNN.
+Metodología para el desarrollo de la tarea
+Los laboratorios de implementación se desarrollan de forma individual; los de
+diseño de arquitectura y los avances del proyecto final se trabajan en los
+equipos formados en la semana 2. El procedimiento de cada guía indica la
+modalidad que corresponde.
+El docente acompaña el trabajo resolviendo consultas y revisando los avances
+durante la sesión. La entrega se realiza en el aula virtual dentro del plazo
+indicado en el procedimiento.
+Procedimiento
+1. Partir del proyecto del laboratorio 11 y revisar qué configuraciones son candidatas a cambiar durante un evento. Candidatas son las que ya son configuración remota y no tocan la integridad del juego: el multiplicador de daño (S08), los precios y qué héroes se venden (S06/S07), la tabla de botín (S10) y el bonus de bienvenida. No son candidatas el estado del jugador ni las reglas de validación: un evento cambia los NÚMEROS que el servidor aplica, no quién manda. El servidor del laboratorio ya está listo: Evento.cs añade VistaEvento y ReclamarBonusBienvenida (10 funciones en total) y Combate.cs/ComprarHeroe.cs leen la campaña; se despliega igual que antes (ugs deploy Tienda.sln) y sus reglas puras (FactorDano, PrecioConDescuento, BotinConEvento) llevan 6 pruebas NUnit sin nube (31 en total).
+La sesión de terminal: las dos llaves base de Remote Config, el módulo con sus diez funciones y los dos overrides del dashboard.
+2. Crear la campaña festiva en configuración remota: llave de evento activo, multiplicador global de daño y descuento de tienda. La campaña es UNA llave JSON, campana_evento, con su valor BASE apagado: ugs deploy S12-campana-evento.rc ({"activo": false}, y bonus_bienvenida con cantidad 0). Su valor ENCENDIDO no se despliega: vive en el override del paso 5 (plantillas/S12-campana-evento-override.json: activo, id, nombre, inicioUtc, finUtc, multiplicadorDano 1.25, descuentoTienda 0.3, heroesEspeciales y botinExclusivo). El daño lo aplica ResolverCombate sobre el ataque de TU equipo ANTES de simular, así ultimo_combate guarda el equipo ya escalado y RepetirCombate reproduce el mismo combate con evento o sin él. Verificado: el Guerrero de Nuria pasó de ataque 12 a 15 y de 12 turnos a 9; el de Vera peleó con ataque 16 y ganó en 8 turnos (12 o 13 sin evento).
+El evento de punta a punta: el dashboard programa, Remote Config resuelve por jugador y Cloud Code aplica; y la ventana vista desde el cliente. Verificado con una ventana real de 7 minutos.
+El evento en el combate y el descuento en la compra, en el servidor. Extractos del módulo desplegado.
+3. Definir el catálogo de héroes especiales del evento con su precio reducido y su disponibilidad limitada. El catálogo NO se duplica: heroesEspeciales lista los ítems del catálogo de la S06 que llevan el descuento (["HEROE_MAGO"]), descuentoTienda es la fracción (0.3 = −30 %) y la «disponibilidad limitada» es la propia ventana: fuera de ella, PrecioConDescuento devuelve el precio base. Lo decide ComprarHeroe al COBRAR, no el cliente. Verificado: con el evento activo, el Mago (1 200 de oro) se cotizó a 840 («Te faltan 690 ORO … cuesta 840», con 150 de saldo) y el mismo héroe, sin evento, a 1 200. Un héroe que no está en la lista no cambia de precio.
+El descuento al cobrar, con su regla. Extracto del módulo desplegado.
+4. Modificar la tabla de botín para que durante el evento incluya un ítem exclusivo. botinExclusivo lleva premios con el mismo formato que la tabla de la S10 (id, tipo, cantidad, peso); BotinConEvento los SUMA a la tabla base sin tocarla, y la semilla del combate sigue decidiendo qué cae. Verificado con cinco combates de Vera: cayó EMBLEMA_FESTIVAL ×1 en el cuarto (con peso 100, muy por encima de los premios normales; bájalo si quieres que sea raro). Sin evento, el emblema no existe en la tabla.
+5. Programar con el calendarizador la ventana del evento en horario universal, con inicio y fin explícitos. Dashboard → LiveOps → Game Overrides → Create Game Override: nombre (Lab12 - Festival de la Nube), targeting «All Players» (Audiences), contenido «Config Overrides» → llave campana_evento → lápiz → pega el JSON encendido, y en Scheduling elige «Select a custom date» para el inicio y el fin. Fíjate que la zona horaria está bloqueada en UTC. Al terminar, el override queda en borrador: pulsa Enable. Para poder verlo en clase, ponle una ventana corta (aquí, 17:05 a 17:12 UTC de hoy) y copia LAS MISMAS fechas a inicioUtc y finUtc del JSON.
+Captura real del dashboard: el override del Festival con su ventana en UTC.
+Captura real del dashboard: la lista de overrides con el Festival y la Bienvenida activos.
+6. Comprobar en el cliente que el evento aparece y desaparece solo, sin reiniciar la aplicación ni publicar una versión. EventoLiveOps.Iniciar() llama a VistaEvento cada 15 s (segundosEntreConsultas) y dispara EventoCambio solo cuando el evento se enciende o se apaga. Verificado con el editor en Play desde 17:01: apagado hasta 17:04:52, apareció a las 17:05:08 (la ventana abrió a las 17:05:00) y desapareció a las 17:12:09 (cerraba a las 17:12:00). El retraso es el intervalo de consulta: con 30 s, tardaría hasta 30 s. Graba este paso en video: es la evidencia del entregable. Nota: la consola de Unity muestra la hora LOCAL (12:05:08), no la UTC.
+Captura real de la consola: los dos cambios del evento, sin reiniciar nada.
+7. Adaptar la interfaz para que muestre el estado del evento y el tiempo restante. EventoLiveOps.Campana trae nombre, multiplicador, descuento y héroes especiales; PrecioMostrado(item, precioBase) calcula el precio que se PINTA (el cobro real es del servidor) y Contador() da hh:mm:ss. El contador NO usa DateTime.UtcNow: parte de los segundos que dijo el servidor y les resta Time.realtimeSinceStartup, que el jugador no puede adelantar desde el reloj del teléfono. Verificado: «quedan 00:06:50» a las 17:05:09 y, cada 15 s, 00:06:29 → 00:06:13 → … → 00:00:05 → apagado. Al reconectar o volver de segundo plano, llama a ActualizarAsync() para no pintar un contador viejo.
+El contador del cliente y la consulta a VistaEvento. Compilado en el proyecto de verificación del curso.
+Captura real de la consola: Nuria con el evento activo — la vista, el precio del Mago, el combate con daño ×1.25 y su repetición idéntica.
+8. Crear un segmento de jugadores nuevos que reciba un bonus de bienvenida distinto y verificarlo con dos cuentas en paralelo. Segundo override (Lab12 - Bienvenida jugadores nuevos): en Targeting elige JEXL y escribe user.nuevo == "true" (con comillas: el atributo llega como texto); contenido: bonus_bienvenida → {"moneda":"ORO","cantidad":150}; sin fecha de fin; Enable. nuevo lo calcula el SERVIDOR (nivel de cuenta protegido ≤ 1) y se lo pasa a Remote Config con AssignSettingsAsync; el cliente no manda nada, así que nadie se declara nuevo. ReclamarBonusBienvenida lo entrega UNA vez (bandera bonoBienvenida del perfil protegido). Verificado con dos cuentas en paralelo: Nuria (nueva) vio nuevo=True · bonus 150 ORO; Vera (nivel 2) vio nuevo=False · bonus 0 ORO en el mismo instante. Olga reclamó +150 (500 → 650) y la segunda vez recibió «ya se reclamó»; Pablo, que peleó primero y subió al nivel 2, ya no pudo: «El bonus es para jugadores nuevos». Reclámalo antes de pelear, o decide en tu diseño otra regla.
+Captura real de la consola: el bonus entregado una vez, el segundo intento rechazado y el jugador que ya subió de nivel, rechazado.
+La consulta del segmento desde el servidor, con los atributos de confianza. Extracto del módulo desplegado.
+9. Documentar en una tabla qué cambió el evento, cuándo estuvo activo y qué métrica se usaría para evaluarlo. Una fila por cambio, con lo que se midió aquí como ejemplo: daño ×1.25 (ataque 12→15; turnos por combate 12→9; métrica: duración media del combate y tasa de victoria), descuento −30 % al Mago (1 200→840; métrica: conversión de compra del Mago y ORO gastado por jugador), botín exclusivo (EMBLEMA_FESTIVAL; métrica: combates jugados por sesión durante el evento) y bonus de bienvenida (0→150 ORO solo para nuevos; métrica: retención al día 1 de los nuevos). Columnas: cambio, valor base, valor del evento, ventana UTC (17:05–17:12) y métrica. Los eventos de analítica que alimentan esas métricas son el tema de la S13.
+10. Subir a Canvas ApellidoNombre_Lab12.zip con el proyecto, la configuración del evento (S12-campana-evento.rc y el JSON del override), la tabla del paso 9 y el video de la activación automática.
+Conclusiones:
+Criterios de evaluación
+
+===== LAB 13 =====
+13
+Instrumentación de Eventos y Creación de Embudos Analíticos
+Michael Montgomery Rosell
+Desarrollo de Videojuegos en Soluciones Cloud
+4-C26-A
+Capacidades
+Capacidad terminal:
+Instrumenta el videojuego para registrar eventos personalizados y visualizar reportes en caliente.
+
+Sub-componentes:
+- Integra el SDK de analíticas en el cliente del juego.
+- Configura eventos personalizados de telemetría en los puntos clave de la simulación y la tienda.
+- Captura telemetría en tiempo real y construye un gráfico personalizado en el dashboard analítico.
+Seguridad
+En este laboratorio está prohibida la manipulación del hardware y de las
+conexiones eléctricas o de red de los equipos. No se permite el consumo de
+alimentos ni bebidas en las estaciones de trabajo.
+Ubicar mochilas y maletines en el lugar destinado para ello, de modo que no
+obstruyan el paso ni las salidas.
+Al terminar la sesión, cerrar las sesiones abiertas en el equipo —incluida
+la del dashboard de la plataforma cloud— y dejar la estación de trabajo y la
+silla limpias y ordenadas.
+Fundamento teórico
+Revisar, antes de iniciar el laboratorio, el material de la sesión de aula de
+la semana correspondiente y los recursos audiovisuales publicados para esa
+semana en el aula virtual. Cada laboratorio implementa lo que la sesión de
+aula presentó: sin ese repaso, el tiempo de laboratorio se va en entender el
+concepto en vez de en construirlo.
+Normas empleadas
+Las credenciales y claves de API del proyecto son personales y no se
+comparten ni se suben a repositorios públicos. Cualquier clave expuesta debe
+rotarse de inmediato y comunicarse al docente.
+Recursos
+Cada estudiante trabaja con una computadora del laboratorio con el motor
+Unity y un editor de código instalados, y con acceso a internet estable: los
+laboratorios del curso operan contra servicios en la nube y sin conexión no
+se pueden desarrollar.
+Cada estudiante dispone de su propia cuenta y organización en la plataforma
+de servicios cloud del curso, creada en el laboratorio de la semana 1.
+Los enunciados, los proyectos base y la entrega de los trabajos se gestionan
+a través del aula virtual (Canvas). Los entregables se nombran con el formato
+ApellidoNombre_LabNN, salvo los de equipo, que usan Equipo_NN_LabNN.
+Metodología para el desarrollo de la tarea
+Los laboratorios de implementación se desarrollan de forma individual; los de
+diseño de arquitectura y los avances del proyecto final se trabajan en los
+equipos formados en la semana 2. El procedimiento de cada guía indica la
+modalidad que corresponde.
+El docente acompaña el trabajo resolviendo consultas y revisando los avances
+durante la sesión. La entrega se realiza en el aula virtual dentro del plazo
+indicado en el procedimiento.
+Procedimiento
+1. Partir del proyecto del laboratorio 12 y añadir el paquete de Analytics, aceptando el consentimiento de datos que exige la plataforma. com.unity.services.analytics 6.3.0 (Package Manager, Unity Registry); la sesión de Unity Services ya está iniciada desde la S03. El «consentimiento» es una pantalla TUYA: el SDK arranca APAGADO y solo registra después de AnalyticsService.Instance.StartDataCollection(), que el kit envuelve en Telemetria.IniciarRecoleccion(); AnalyticsService.Instance.PrivacyUrl da la dirección de la política de privacidad que esa pantalla debe enseñar. Llámalo solo cuando el jugador acepte. (El aviso «Enable Developer Data collection» del dashboard es otra cosa: un ajuste de la organización, que no hace falta para este laboratorio.)
+Un evento de punta a punta: el juego registra, el Event Manager lo deja pasar o lo descarta, y el dashboard lo lee. Con lo que ocurrió en el piloto.
+Telemetria.cs: encender el SDK y registrar un evento con parámetros. Compilado en el proyecto de verificación del curso.
+2. Definir por escrito la convención de nombres de eventos del proyecto antes de escribir el primero. snake_case, en español, sustantivo + participio (combate_ganado, personaje_comprado); los nombres van en constantes (Eventos.* del kit) porque renombrar un evento PARTE la serie histórica en dos. Rellena plantillas/S13-plan-telemetria.md antes de tocar código. Paso 2 bis, el que faltaba: crea en el dashboard (Analytics → Event Manager) los parámetros (Add New → Custom Parameter: heroe, origen, moneda como String; nivel_rival, turnos, segundos, precio, faltante como Integer) y los nueve eventos (Add New → Custom Event, asignando sus parámetros) y habilita cada uno con su interruptor: nacen deshabilitados. Un evento que el juego registra y el Event Manager no conoce se descarta sin error.
+Event Manager: los nueve eventos personalizados, habilitados, con sus eventos válidos e inválidos. El «1» inválido de cada uno es el piloto, que corrió ANTES de crear los esquemas.
+3. Instrumentar los eventos del recorrido inicial: juego_iniciado, tutorial_completado y primer_combate_iniciado. Telemetria.Registrar(Eventos.JuegoIniciado) al terminar el arranque; tutorial_completado con segundos; primer_combate_iniciado cuando el jugador lanza su primer combate. El recorrido de verificación de la clase tiene abandonos programados en cada escalón para que el embudo tenga qué mostrar.
+4. Instrumentar los eventos de combate con sus parámetros: combate_iniciado, combate_ganado y combate_perdido, incluyendo el héroe usado y el nivel del rival. Telemetria.RegistrarCombate(victoria, heroe, nivelRival, turnos) envía combate_ganado o combate_perdido con heroe, nivel_rival y turnos; combate_iniciado lleva nivel_rival. Los datos del combate salen de la respuesta del servidor (ResultadoCombate), no de lo que el cliente crea. Sin heroe, combate_ganado cuenta cuántos combates se ganan pero no con quién, que es lo que el paso 8 necesita.
+5. Instrumentar los eventos de economía: tienda_abierta, personaje_comprado y compra_fallida_sin_fondos. tienda_abierta con origen; personaje_comprado con heroe, moneda y precio cuando ComprarEnServidorAsync responde con éxito; compra_fallida_sin_fondos con heroe y faltante cuando el servidor rechaza por saldo (el mensaje de la S07 ya trae el faltante). Nunca datos personales como parámetro: el playerId ya viaja solo.
+Los nueve puntos de la telemetría, donde ocurre cada cosa en el código.
+6. Ejecutar varias sesiones de juego completas para generar datos suficientes y verificar en el dashboard que los eventos llegan con sus parámetros. Tres comprobaciones, en este orden: (a) la consola del editor muestra [DVSC] evento registrado: combate_ganado heroe=guerrero, nivel_rival=1, turnos=13 para cada evento (el juego SÍ registra); (b) Event Manager → columna «Valid Events» sube (el servicio SÍ lo acepta) y «Invalid Events» no; (c) el Data Explorer del paso 8 devuelve conteos. Verificado con dos oleadas: ocho jugadores en un solo perfil (contaron como un usuario) y nueve con ExternalUserId propio (newPlayer = 10); en total 17 juego_iniciado, 15 tutorial_completado, 13 primer_combate_iniciado, 12 personaje_comprado, 44 combate_iniciado, 35 combate_ganado y 9 combate_perdido. Para que el envío no espere al lote (~60 s), llama a Telemetria.Enviar() antes de cambiar de jugador o cerrar. El Event Browser puede fallar en tu proyecto (aquí dio «Unexpected error»): usa el Event Manager.
+Captura real de la consola del editor: los eventos que salen del juego, con sus parámetros.
+7. Construir en el dashboard un embudo con los cuatro primeros pasos del recorrido y capturar el porcentaje de caída de cada escalón. Analytics → Funnels → New Funnel: Step 1 juego_iniciado, Step 2 tutorial_completado, Step 3 primer_combate_iniciado, Step 4 personaje_comprado (los eventos personalizados salen en el desplegable, debajo de los estándar) → Apply → Save Funnel. El embudo cuenta USUARIOS distintos, no eventos: por eso el paso 6 exige un ExternalUserId por jugador. Con los abandonos programados se esperaba 10 → 9 → 8 → 7 usuarios (−10 %, −11 %, −12,5 %); el dashboard, en cambio, seguía mostrando un solo usuario al cabo de 20 minutos (el de la primera oleada), aunque el Event Manager ya contaba los diez. Es latencia del embudo, que va por detrás del Data Explorer: cuando lo hagas en clase, deja pasar un rato o repite la consulta más tarde antes de capturar. Captura el porcentaje de caída de cada escalón (columna «Dropped off») y anota la hora a la que lo capturaste.
+El embudo configurado en el dashboard: cuatro pasos de eventos personalizados.
+8. Construir un gráfico personalizado de tasa de victoria por héroe a partir de los eventos de combate. Analytics → Data Explorer → New Report: Measures → Add Event combate_ganado y Add Event combate_perdido (¡cuidado! cada Add Event añade un bloque nuevo ARRIBA: elige el evento en el bloque vacío, no en el que ya tiene uno o lo reemplazas); Dimensions → Dimension «Event Parameter» → heroe; tipo de gráfico Column → Save. La «tasa de victoria» no es una métrica lista: se calcula con la tabla. Verificado: guerrero 32 ganados y 6 perdidos (32 / 38 = 84 %); mago 3 y 3 (3 / 6 = 50 %).
+Captura real del Data Explorer: combates ganados y perdidos por héroe, con la tabla.
+9. Redactar media página interpretando los dos gráficos: dónde se cae el jugador y qué héroe parece desbalanceado. Y contrastar con el papel de la sesión de aula. Cuidado con la conclusión fácil: con esta tabla parece que el Mago (50 %) es peor que el Guerrero (84 %). No es así: los seis combates perdidos del Guerrero fueron TODOS contra la Guardia real, y los tres perdidos del Mago también; contra los Bandidos los dos héroes ganaron el 100 % de sus combates (32 del Guerrero, 3 del Mago). Lo que decide el resultado es el RIVAL, no el héroe. Añade nivel_rival como segunda dimensión del reporte antes de tocar el balance: heroe × nivel_rival es la comparación justa. En el embudo, el escalón donde más se cae no siempre es el que habrías señalado; escribe cuál esperabas, mira el dato y compara.
+10. Subir a Canvas ApellidoNombre_Lab13.zip con el proyecto instrumentado, la tabla de eventos (plantillas/S13-plan-telemetria.md rellenada), las capturas del Event Manager, del embudo y del gráfico, y la interpretación.
+Conclusiones:
+Criterios de evaluación
+
+===== LAB 14 =====
+14
+Automatización de Pipelines de Despliegue y Análisis de Consumo
+Michael Montgomery Rosell
+Desarrollo de Videojuegos en Soluciones Cloud
+4-C26-A
+Capacidades
+Capacidad terminal:
+Configura flujos automatizados de despliegue para el Backend y optimiza las cuotas de consumo.
+
+Sub-componentes:
+- Estructura scripts de despliegue unificados que publiquen toda la lógica de servidor con una sola orden.
+- Despliega y actualiza de forma automatizada las funciones del backend.
+- Documenta el consumo y el costo óptimo de cada petición.
+Seguridad
+En este laboratorio está prohibida la manipulación del hardware y de las
+conexiones eléctricas o de red de los equipos. No se permite el consumo de
+alimentos ni bebidas en las estaciones de trabajo.
+Ubicar mochilas y maletines en el lugar destinado para ello, de modo que no
+obstruyan el paso ni las salidas.
+Al terminar la sesión, cerrar las sesiones abiertas en el equipo —incluida
+la del dashboard de la plataforma cloud— y dejar la estación de trabajo y la
+silla limpias y ordenadas.
+Fundamento teórico
+Revisar, antes de iniciar el laboratorio, el material de la sesión de aula de
+la semana correspondiente y los recursos audiovisuales publicados para esa
+semana en el aula virtual. Cada laboratorio implementa lo que la sesión de
+aula presentó: sin ese repaso, el tiempo de laboratorio se va en entender el
+concepto en vez de en construirlo.
+Normas empleadas
+Las credenciales y claves de API del proyecto son personales y no se
+comparten ni se suben a repositorios públicos. Cualquier clave expuesta debe
+rotarse de inmediato y comunicarse al docente.
+Recursos
+Cada estudiante trabaja con una computadora del laboratorio con el motor
+Unity y un editor de código instalados, y con acceso a internet estable: los
+laboratorios del curso operan contra servicios en la nube y sin conexión no
+se pueden desarrollar.
+Cada estudiante dispone de su propia cuenta y organización en la plataforma
+de servicios cloud del curso, creada en el laboratorio de la semana 1.
+Los enunciados, los proyectos base y la entrega de los trabajos se gestionan
+a través del aula virtual (Canvas). Los entregables se nombran con el formato
+ApellidoNombre_LabNN, salvo los de equipo, que usan Equipo_NN_LabNN.
+Metodología para el desarrollo de la tarea
+Los laboratorios de implementación se desarrollan de forma individual; los de
+diseño de arquitectura y los avances del proyecto final se trabajan en los
+equipos formados en la semana 2. El procedimiento de cada guía indica la
+modalidad que corresponde.
+El docente acompaña el trabajo resolviendo consultas y revisando los avances
+durante la sesión. La entrega se realiza en el aula virtual dentro del plazo
+indicado en el procedimiento.
+Procedimiento
+1. Partir del proyecto del laboratorio 13 y del kit dvsc-20261105, y revisar qué módulos de servidor y qué configuraciones se despliegan hoy a mano. Lo que ya se despliega por CLI: el módulo Tienda (Tienda.sln), las llaves de Remote Config de las S05, S06, S08, S10, S11 y S12 (seis archivos .rc en plantillas/), la tabla trofeos_dvsc.lb (S11) y la política de ranking S11-politica-ranking.ac. Lo que sigue siendo del dashboard y NO entra en el script: los Game Overrides (S12), el esquema de eventos de Analytics (S13), el índice de rivales (S09) y la creación de entornos. El script no sustituye esas configuraciones: inventárialas por escrito en tu entrega.
+Sesión de terminal: un despliegue completo con el tiempo de cada fase.
+2. Revisar y entender el script de despliegue que publica, con una sola orden, el módulo de Cloud Code y la configuración remota: recursos/scripts/desplegar.ps1, en cinco fases más una verificación económica opcional: pruebas (dotnet test, 80 pruebas; si fallan no se despliega), respaldo del módulo publicado (ugs cloud-code modules export a un .ccmzip fechado), configuración (un solo ugs deploy con los seis .rc, el .lb y la política .ac, ANTES que el módulo), módulo (dotnet build y ugs deploy Tienda.sln) y verificación (versión y entorno; con -VerificarEconomia, también el circuito económico). Las credenciales y el id del proyecto salen de variables de entorno (UGS_PROJECT_ID, y las claves de la cuenta de servicio que dejó ugs login), nunca del archivo. La cuenta que despliega necesita permiso para la política (Project Resource Policy Editor).
+Un despliegue de punta a punta: las cinco fases con su tiempo, y dónde miente la CLI y dónde está el fallo.
+3. Separar los ambientes de desarrollo y producción con un parámetro que decida el destino y ensayar sin cambiar nada. -Ambiente development|production (validado) se traduce a -e <entorno> -p <proyecto> en cada llamada de la CLI. Producción exige -Confirmar, y -Simular (--dry-run) enseña qué cambiaría sin tocar nada: .\desplegar.ps1 -Ambiente development -Simular corrió las 80 pruebas locales y listó los archivos y las claves que actualizaría o crearía en 12,2 s; el modo simulado no crea jugadores ni ejecuta la verificación económica. No saltes las pruebas para ocultar un fallo. El entorno development hay que crearlo una vez: Settings → Environments → Add environment (con la CLI, ugs env add development responde 403 si la cuenta de servicio no tiene el rol de entornos). Cada entorno tiene sus propios datos: jugadores, Cloud Save y llaves distintos; por eso el primer despliegue a development trae también la configuración.
+El destino es un parámetro y producción pide confirmación.
+4. Ejecutar el despliegue completo en el ambiente de desarrollo y verificar. .\desplegar.ps1 -Ambiente development -VerificarEconomia. La verificación entra como un jugador anónimo NUEVO en el entorno destino y llama a HoraDelServidor por REST: responde con el entorno y con la marca del kit (entorno development · kit dvsc-20261105) y el script falla si no son los esperados. Con -VerificarEconomia (solo development, porque CREA jugadores de práctica) corre además pruebas/verificar_backend.py: inicialización concurrente consistente, compra y recibo recuperado en el reintento, rechazo del mismo id con otra petición, combate y su reintento sin recompensa duplicada, y la auditoría de falsificaciones antes y después de inicializar (Protected y el control rechazan al jugador). Un fallo termina con código distinto de cero. Verificado el 2026-11-11: 99,5 s en total (pruebas 2,1 · respaldo 6,4 · configuración 3,4 · módulo 6 · espera 45 · versión 19,3 · economía 17,2). Trampa vista hoy: trofeos_dvsc.lb falló con «scheduled reset start provided must be after the current time» porque su ResetConfig.Start (2026-11-01) ya había pasado; mueve esa fecha al futuro si te ocurre. La respuesta de HoraDelServidor solo prueba disponibilidad y versión: no certifica por sí sola la economía, el ranking, los overrides ni la telemetría. Guarda la salida como evidencia.
+5. Provocar un fallo de prueba local y comprobar que el script termina ANTES de desplegar; restaura el código. Después, en development, provocar un error deliberado en una función, desplegarlo, localizar el fallo en los logs del dashboard y leer el stack trace hasta identificar la línea. Repetido el 2026-11-16 con el kit actual en development; la captura del dashboard es del 29/09. Se cambió HoraDelServidor para leer una llave de un diccionario que nunca se llenó (datos["entorno"]): las 80 pruebas pasaron y el error se desplegó igual; la verificación del script lo detectó tras la espera (intento 1 falló: 422, 80 s en total). Dashboard → Cloud Code → Logs (elige el entorno development): entradas «Unhandled exception in module Tienda»; al expandirlas, exception.type = KeyNotFoundException y exception.message = The given key 'entorno' was not present in the dictionary., sin traza. La traza con el archivo y la línea (ComprarHeroe.cs:line 149, con la ruta de tu disco) la recibió el que llamó, en el 422. Para tenerla en los logs, la función la registra con {Traza} y devuelve un mensaje corto al cliente. Ojo con lo que sale por la respuesta: la traza lleva la ruta de tu disco, con tu usuario.
+Captura real de Cloud Code → Logs: las entradas del error y el detalle de una, con tipo y mensaje de la excepción.
+Cómo dejar la línea en los logs y no filtrarla al cliente.
+6. Comprobar el registro estructurado de las tres funciones principales: identificador de operación, resultado y duración, sin registrar jamás tokens ni datos personales. ComprarHeroe, ResolverCombate y BuscarRival están envueltas con Metricas (Project/Metricas.cs): cada una deja UNA línea, operacion="ResolverCombate" id="61fa…" resultado="ok" duracionMs=182 lecturas=4 escrituras=2, que se busca en los logs por operacion=. resultado es ok, rechazada (la función respondió que no se puede) o error (lanzó una excepción). El id es el idOperacion que ya manda el cliente (un GUID), no el jugador; en BuscarRival, que no lo recibe, va -. Ninguna línea lleva tokens, nombres ni correos. (Las líneas de la S07 a la S12 sí llevan el playerId, un identificador opaco que hace falta para soporte: decide con tu equipo si sigue en los logs.) El ejemplo de la línea muestra el formato; los números son de ejemplo, no una medición.
+El envoltorio que deja la línea de log de cada operación.
+7. Corregir el error, volver a desplegar y medir el ciclo completo. Con el script, corregir y volver a publicar tardó 79,7 s con -VerificarEconomia (el 11/11 fueron 99,5 s; 45 s de espera de propagación en ambos casos y la verificación de versión varía entre 1,5 y 19 s); sin la economía, unos 65 s. Suma el tiempo de localizar el error en los logs. Reversión: cada despliegue deja un respaldo; .\desplegar.ps1 -Ambiente development -Revertir ..\respaldos\development-….ccmzip importa la versión anterior en 3,7 s (2026-11-16) y esa versión responde unos 33 s después (422 hasta entonces). Ojo: revertir el módulo NO revierte datos, políticas ni configuración remota. Documenta la compatibilidad antes de volver atrás: el estado creado por el kit nuevo (control_estado, recibos) puede no entenderlo un módulo anterior, y no se debe volver a un inicializador que importe Default para «arreglar» un fallo nuevo. Los .ccmzip no se suben al repositorio (recursos/.gitignore).
+8. Medir el consumo de una sesión declarada: entrar (LeerEstado), comprar el Guerrero, buscar rival, tres combates y la vista de temporada, con un jugador nuevo en development. Distingue lecturas de Cloud Save (control, estado, datos públicos), de Remote Config, escrituras Protected, publicaciones al ranking, invocaciones y duración. Tiempos medidos el 2026-11-11 desde el cliente (incluyen la red): LeerEstado 661 ms la primera vez y 381 ms la segunda; ComprarHeroe 434 ms; BuscarRival 342 ms; ResolverCombate 517, 479 y 468 ms (media 488 ms); VistaTemporada 534 ms. Conteos por llamada, POR LECTURA DEL CÓDIGO (cada Metricas.Leer()/Escribir()), NO medidos en el log — PENDIENTE de contrastar con las líneas operacion= del dashboard: ComprarHeroe 4 lecturas (control y datos de Cloud Save, catálogo y evento de Remote Config) y 1 escritura; ResolverCombate contra un rival de práctica 4 lecturas (2 de Cloud Save: control_estado y el estado, más 2 de Remote Config: configuración y evento) y 2 escrituras (el lote Protected y el puntaje del ranking); su reintento con el mismo idOperacion 2 lecturas y ninguna escritura; BuscarRival 2 lecturas (el perfil público propio y la consulta de la franja). LeerEstado sobre un jugador ya inicializado: 3 lecturas (el catálogo de Remote Config, el control y los datos); la primera vez añade las escrituras de inicialización. El contador no ve lo que el módulo no envuelve (VistaTemporada, LeerEstado, RepetirCombate): añádelo si lo necesitas. Los conteos de la guía anterior (3 lecturas y 2 escrituras por combate, 212 ms de media) describen un código sin control_estado y no valen para este kit: no reutilices cifras históricas como tuyas.
+9. Completar plantillas/S14-tabla-costos.md: operaciones por momento de juego, proyección y dos optimizaciones con ahorro estimado. Consulta las tarifas y las unidades de cobro el día del laboratorio y anota fecha y fuente (cambian; las de la guía anterior, consultadas el 2026-09-29 en unity.com/products/gaming-services/pricing, eran: Cloud Code 1 000 000 de invocaciones gratis y luego 1,50 USD por millón, más 20 horas de cómputo gratis y luego 0,00002 USD por segundo; Cloud Save 1 000 000 de lecturas, 0,009 USD por 10 000, y 1 000 000 de escrituras, 0,025 USD por 10 000, gratis; Remote Config, Authentication y Leaderboards gratis, estos últimos «por tiempo limitado»). Modelo por sesión con p combates, con los conteos del paso 8 (por lectura del código): lecturas de Cloud Save = 2 (LeerEstado) + 2 (BuscarRival) + 2·p; lecturas de Remote Config = 1 + 2·p; escrituras de Cloud Save = p, más 1 por compra; publicaciones al ranking = p; invocaciones = 2 + p. Separa jugadores nuevos de recurrentes (la inicialización añade escrituras una sola vez), operaciones únicas de reintentos, y no mezcles lecturas de Cloud Save con las de Remote Config: «llamada», «clave» y «unidad de cobro» no son lo mismo. Optimización 1: guardar la configuración en memoria del módulo y pedir la de evento junto con la de combate: quita 2 llamadas a Remote Config por combate; mídela con duracionMs antes y después, y no uses una configuración vencida para cobrar: una caché no puede convertirse en almacén autoritativo. Optimización 2: leer estado y progresión del cliente en UNA petición al arrancar. Son estimaciones: dos optimizaciones propuestas se miden antes de afirmar un ahorro.
+10. Entregar en Canvas ApellidoNombre_Lab14.zip con el script, el manifiesto de recursos (qué se despliega y qué queda manual), la evidencia del ensayo y de la verificación, los logs sin secretos, la tabla de consumo y el procedimiento de reversión. Ejecutar un script desde una terminal es automatización; describe aparte qué faltaría para integrarlo a un pipeline de CI (credenciales en secretos, disparador por rama, aprobación de producción).
+Conclusiones:
+Criterios de evaluación
+
+===== LAB 15 =====
+15
+Pruebas Unitarias Automatizadas e Inyección de Estrés en Backend
+Michael Montgomery Rosell
+Desarrollo de Videojuegos en Soluciones Cloud
+4-C26-A
+Capacidades
+Capacidad terminal:
+Ejecuta pruebas unitarias de Cloud Code y somete el backend del videojuego a pruebas de concurrencia.
+
+Sub-componentes:
+- Implementa pruebas unitarias para las funciones de Cloud Code.
+- Somete el backend a peticiones simultáneas mediante un bot de pruebas.
+- Documenta la resiliencia de la solución ante latencia, pérdida de paquetes y concurrencia.
+Seguridad
+En este laboratorio está prohibida la manipulación del hardware y de las
+conexiones eléctricas o de red de los equipos. No se permite el consumo de
+alimentos ni bebidas en las estaciones de trabajo.
+Ubicar mochilas y maletines en el lugar destinado para ello, de modo que no
+obstruyan el paso ni las salidas.
+Al terminar la sesión, cerrar las sesiones abiertas en el equipo —incluida
+la del dashboard de la plataforma cloud— y dejar la estación de trabajo y la
+silla limpias y ordenadas.
+Fundamento teórico
+Revisar, antes de iniciar el laboratorio, el material de la sesión de aula de
+la semana correspondiente y los recursos audiovisuales publicados para esa
+semana en el aula virtual. Cada laboratorio implementa lo que la sesión de
+aula presentó: sin ese repaso, el tiempo de laboratorio se va en entender el
+concepto en vez de en construirlo.
+Normas empleadas
+Las credenciales y claves de API del proyecto son personales y no se
+comparten ni se suben a repositorios públicos. Cualquier clave expuesta debe
+rotarse de inmediato y comunicarse al docente.
+Recursos
+Cada estudiante trabaja con una computadora del laboratorio con el motor
+Unity y un editor de código instalados, y con acceso a internet estable: los
+laboratorios del curso operan contra servicios en la nube y sin conexión no
+se pueden desarrollar.
+Cada estudiante dispone de su propia cuenta y organización en la plataforma
+de servicios cloud del curso, creada en el laboratorio de la semana 1.
+Los enunciados, los proyectos base y la entrega de los trabajos se gestionan
+a través del aula virtual (Canvas). Los entregables se nombran con el formato
+ApellidoNombre_LabNN, salvo los de equipo, que usan Equipo_NN_LabNN.
+Metodología para el desarrollo de la tarea
+Los laboratorios de implementación se desarrollan de forma individual; los de
+diseño de arquitectura y los avances del proyecto final se trabajan en los
+equipos formados en la semana 2. El procedimiento de cada guía indica la
+modalidad que corresponde.
+El docente acompaña el trabajo resolviendo consultas y revisando los avances
+durante la sesión. La entrega se realiza en el aula virtual dentro del plazo
+indicado en el procedimiento.
+Procedimiento
+1. Partir del proyecto del laboratorio 14 y preparar el entorno de pruebas del módulo de Cloud Code. cloudcode/Tienda/TestProject/ (NUnit 4, .NET 9) ya referencia el proyecto del módulo; dotnet test TestProject -c Release corre todo en un par de segundos y sin tocar la nube (el 2026-11-16: 80 pruebas, 80 correctas, 107 ms; registra TU fecha y TU conteo, no copies este), y es lo que ejecuta desplegar.ps1 antes de desplegar. Las pruebas solo pueden ser sobre lo que NO usa la red: Combate.Simular, ArmarEquipo, ValidarEquipo, ReglasProgresion, CambioDeTrofeos, las reglas de la economía y los recibos son funciones puras justamente para eso. Una función de Cloud Code que lee Cloud Save no se prueba unitariamente: se prueba contra development (pasos 6 a 10).
+Cuatro herramientas, cuatro cosas distintas que se rompen: las pruebas, la red mala, la carga y la carrera. Todo medido contra development.
+2. Escribir las pruebas unitarias de la función de combate: al menos seis casos con entrada conocida y salida esperada. CombateCasosPruebas.cs trae siete (Caso1 a Caso7): victoria en un golpe, derrota en un golpe, el daño mínimo es 1, el daño queda en su rango (ataque 12 contra defensa 9: de 1 a 5), la vida restante nunca es negativa, con varios héroes el objetivo es el primer enemigo vivo, y en empate de velocidad actúa primero el propio. Cada caso arma los equipos a mano con números redondos para que el resultado se pueda calcular de cabeza. Cada caso arma los equipos a mano; el resto de la suite (progresión, validación, evento, ranking, economía) ya viene en el kit y también corre en el despliegue.
+Los casos, los límites y los errores del combate. Extracto de la suite que corre en el despliegue.
+3. Incluir dos casos límite —equipo vacío y empate— y un caso de error con entrada inválida. Equipo vacío: Simular con el equipo propio vacío pierde sin pelear (0 turnos, bitácora vacía); con el RIVAL vacío «gana» sin pelear, también con 0 turnos. Eso no es un error de Simular, es el motivo por el que quien llama valida antes: ResolverCombate rechaza los equipos vacíos con ValidarEquipo (función pura, extraída para poder probarla) y la resolución del rival rechaza un rival sin héroes. Empate: dos equipos que no se pueden dañar llegan al tope de 100 turnos y NO es victoria. Error: ValidarEquipo rechaza 0, 4 y 10 héroes y null con un mensaje que dice cuántos se mandaron; ArmarEquipo rechaza un héroe que no existe en la tabla y repetir un héroe que solo se tiene una vez.
+4. Ejecutar la suite, provocar deliberadamente el fallo de una prueba modificando la lógica, y corregirla comprobando que la prueba vuelve a pasar. Se cambió Math.Max(1, ataque + variación − defensa) por Math.Max(0, …) en Simular (Combate.cs, línea 474): falló UNA prueba de 80, Caso3_ElDanoMinimoEsUno («Expected: True, But was: False»), porque con daño 0 el combate se queda en un empate de 100 turnos. Es la mutación que hay que probar a mano en cada suite: si ninguna prueba falla, la prueba que falta es esa. Al devolver el 1, 80 de 80. Restaura con git checkout -- Project/Combate.cs si no hiciste cambios más.
+Una prueba falla, el pipeline se detiene sin desplegar nada, y vuelve a pasar al corregir.
+5. Integrar la ejecución de las pruebas en el script de despliegue del laboratorio anterior: si una prueba falla, no se despliega. Ya está en desplegar.ps1 desde la S14: la primera fase es dotnet test y, si devuelve un código distinto de cero, el script lanza «Falló 'dotnet test …' (código 1)» y termina antes del respaldo y de cualquier ugs deploy. Verificado el 2026-11-16 con otra mutación (el signo de CambioDeTrofeos: 2 pruebas rojas, 78 de 80) y con la del paso anterior. Detalle: se ejecuta con -v m, porque con -v q un fallo solo dice «1 con error» sin decir cuál.
+6. Someter el cliente a 2000 ms de latencia y 30 % de pérdida de paquetes con un simulador de red y registrar el comportamiento observado. Terminal 1: python recursos/pruebas/red_mala.py --latencia 2000 --perdida 0.3. Terminal 2 (PowerShell): $env:HTTPS_PROXY='http://127.0.0.1:8899'; $env:HTTP_PROXY='http://127.0.0.1:8899'; $env:NO_PROXY='127.0.0.1,localhost' y arrancar Unity desde esa misma terminal (el NO_PROXY deja libre la comunicación local del editor). Observado el 2026-10-01 con una sesión completa del juego y el cliente del kit anterior (4 corridas con jugadores nuevos; NO se repitió el 16/11, así que repite la medición con tu cliente y anota tus cifras): el inicio de sesión tardó de 9,6 a 19,1 s (sin red mala, ~1 s); Remote Config falló en el primer intento a los 10 s (WebRequestException: ese es su tope) y salió en el segundo; el estado inicial necesitó de 2 a 4 intentos (CloudSaveException o CloudCodeException, entre 1,5 y 22 s cada uno); la compra tardó 4,7 s y cada combate 2,4 s; la sesión entera, de 64 a 81 s frente a unos 3 s. Dos observaciones importantes: los SDK fallan una vez y no reintentan solos, así que el reintento es del juego (el script de verificación reintenta con un máximo de 12 intentos, siempre con el MISMO idOperacion); y una conexión ya abierta se reutiliza: diez combates seguidos no fallaron ni una vez, porque los cortes del simulador caen en los primeros segundos de cada conexión NUEVA. La pérdida «en medio» de una petición, justo después de que el servidor la atendió, es lo que prueba el paso siguiente por otra vía.
+7. Verificar la idempotencia: repetir la misma petición de combate y de compra bajo red mala y comprobar que el efecto se aplica una sola vez. Como el simulador casi nunca corta una petición ya enviada, la prueba exacta se hace con el bot: python bot_carga.py --escenario repetir --peticiones 5 (con UGS_PROJECT_ID definido) reenvía la MISMA compra y el MISMO combate (mismo idOperacion) cinco veces, primero una detrás de otra y luego a la vez, como un cliente que reintenta porque se perdió la respuesta. Medido el 2026-11-16: en serie, compra y combate con 5 respuestas de éxito y 4 marcadas repetida, y el estado final con ORO 150 y UN héroe. A la vez, la compra dio 4 con éxito (3 repetidas) y 1 «El estado cambió mientras comprabas, vuelve a intentar»; el combate, 1 con éxito y 4 «vuelve a intentar»; el estado final, el mismo: ORO 150 y un héroe. El reparto entre «repetida» y «vuelve a intentar» cambia de una corrida a otra (depende de quién llegue primero al write lock); lo que no cambia es el estado final. Un «vuelve a intentar» no es un fallo: el cliente espera, recarga y reenvía con el mismo idOperacion, y entonces recibe la respuesta guardada. El efecto se aplicó una sola vez en los dos modos.
+8. Probar el límite de la idempotencia: la retención de recibos. El módulo guarda los recibos de las últimas 20 operaciones del jugador, compartidos entre compras y combates. RetencionDeVeinteRecibosTieneUnLimiteExplicito registra 21 operaciones y comprueba que quedan 20: el recibo de la PRIMERA ya no está (id0 no se recupera) y el de la última sí (id20). Consecuencia que hay que declarar: un reintento que llegue después de 20 operaciones nuevas ya no es seguro, porque el módulo lo tratará como una operación nueva. Además, reusar un idOperacion retenido con otros parámetros se RECHAZA (ReciboConservaPrecioYSaldoOriginalYRechazaOtroContenido: no devuelve el recibo ajeno). Escribe en tu informe una política de retención temporal para un servicio de producción (cuánto tiempo, cuántos recibos, qué pasa al vencer).
+9. Escribir el bot de pruebas que lanza al menos cincuenta peticiones simultáneas y medir tiempo de respuesta medio, peor caso y errores. bot_carga.py --escenario combate --peticiones 50 crea 50 jugadores anónimos nuevos (de 4 en 4: 20 a la vez dieron HTTP 429), les compra el Guerrero y entonces lanza los 50 combates a la vez con una barrera de hilos, para que salgan juntos y no a medida que se libera un hilo. Cada petición es de un jugador distinto: no compiten entre sí. Resultados del 2026-11-16 (milisegundos; cada fila es UNA corrida, no la mejor de varias): 50 combates, primera tanda — medio 775, mediana 799, p95 1 005, peor 1 127, 0 fallos (44 peticiones por segundo); 50 combates, segunda tanda — medio 562, mediana 540, p95 644, peor 1 020, 0 fallos; 50 compras — medio 504, mediana 469, p95 913, peor 963, 0 fallos; 100 combates — medio 744, mediana 710, p95 1 020, peor 1 118, 0 fallos y 87 peticiones por segundo. Dos cosas honestas: la primera tanda fue más lenta que la segunda, pero NO es un arranque en frío real (el módulo llevaba horas activo y acababa de recibir la verificación del despliegue); para ver el frío de verdad hay que esperar a que el módulo se enfríe. Y el bot lanza cada petición con un jugador distinto: mide el servicio, no la integridad de dos operaciones sobre el mismo saldo (eso es el paso 10). Mira el percentil 95 y el peor caso, no la media. Con estas cargas el backend no se dobló; si empiezas a ver respuestas de rechazo, detén el aumento (el alta de jugadores de Authentication es lo primero que limita: el bot los crea de pocos en pocos).
+El bot: la barrera que hace que todas las peticiones salgan a la vez.
+10. Provocar la condición de carrera con dos compras simultáneas del mismo jugador con saldo para una sola, y documentar qué ocurrió. python bot_carga.py --escenario carrera --peticiones 2 (un jugador con 500 de oro y la compra del Guerrero, que cuesta 500, lanzada dos veces a la vez con idOperacion distintos). Medido el 2026-11-16 en 20 jugadores nuevos: 20 de 20 con exactamente UNA compra con éxito y la otra «El estado cambió mientras comprabas» (el write lock del servidor, correcto); ORO 0 y un héroe en el estado final; 0 dobles. Esta carrera existió en el kit anterior: con un jugador sin estado, la compra lo CREABA, y crear es la única escritura sin nada contra qué comparar; en 5 de 20 intentos las dos respondieron «Compraste…» con UN solo héroe (01/10). El kit dvsc-20261105 no lo evita creando el estado en otro sitio: la inicialización es protegida, lleva su control_estado y se escribe junto con el resto en un lote, de modo que una escritura tardía de la inicialización no pisa una compra ya confirmada. Eso se prueba SIN red con un doble de IAlmacenProtegido que intercala los pasos: InicializacionesSimultaneasConvergenSinDuplicarElSaldo (12 a la vez) e InicializadorTardioNoPisaUnaMutacionConfirmada (se detiene un inicializador, otro termina, se gasta saldo, y se reanuda el primero: el saldo no vuelve a empezar). Las pruebas locales validan el contrato; la integración real con Cloud Save (20 jugadores) valida el servicio: son dos pruebas distintas y hacen falta las dos.
+La carrera, antes y después del arreglo.
+11. Subir a Canvas ApellidoNombre_Lab15.zip con la suite de pruebas, el bot y el informe de resiliencia con las mediciones. El informe: la tabla del paso 9 con la fecha, el comportamiento observado en el paso 6 (qué falló, cuántos intentos, cuánto tardó la sesión), la prueba de idempotencia del paso 7, la retención del paso 8 y la carrera del paso 10 con su causa y su arreglo. Separa lo MEDIDO por ti, lo reproducido y lo pendiente, con fecha y entorno. No subas jugadores ni tokens: el bot no guarda ninguno.
+Conclusiones:
+Criterios de evaluación
+
+===== LAB 16 =====
+16
+Auditoría de Seguridad, Gestión de Excepciones y Cierre Técnico
+Michael Montgomery Rosell
+Desarrollo de Videojuegos en Soluciones Cloud
+4-C26-A
+Capacidades
+Capacidad terminal:
+Realiza la auditoría final de las credenciales y flujos del sistema garantizando la inmutabilidad de la nube.
+
+Sub-componentes:
+- Audita los logs de error recurrentes de las funciones de servidor.
+- Revisa la seguridad final restringiendo los accesos directos de escritura a la base de datos.
+- Entrega un reporte técnico que detalle la seguridad, la escalabilidad y la resiliencia de la solución.
+Seguridad
+En este laboratorio está prohibida la manipulación del hardware y de las
+conexiones eléctricas o de red de los equipos. No se permite el consumo de
+alimentos ni bebidas en las estaciones de trabajo.
+Ubicar mochilas y maletines en el lugar destinado para ello, de modo que no
+obstruyan el paso ni las salidas.
+Al terminar la sesión, cerrar las sesiones abiertas en el equipo —incluida
+la del dashboard de la plataforma cloud— y dejar la estación de trabajo y la
+silla limpias y ordenadas.
+Fundamento teórico
+Revisar, antes de iniciar el laboratorio, el material de la sesión de aula de
+la semana correspondiente y los recursos audiovisuales publicados para esa
+semana en el aula virtual. Cada laboratorio implementa lo que la sesión de
+aula presentó: sin ese repaso, el tiempo de laboratorio se va en entender el
+concepto en vez de en construirlo.
+Normas empleadas
+Las credenciales y claves de API del proyecto son personales y no se
+comparten ni se suben a repositorios públicos. Cualquier clave expuesta debe
+rotarse de inmediato y comunicarse al docente.
+Recursos
+Cada estudiante trabaja con una computadora del laboratorio con el motor
+Unity y un editor de código instalados, y con acceso a internet estable: los
+laboratorios del curso operan contra servicios en la nube y sin conexión no
+se pueden desarrollar.
+Cada estudiante dispone de su propia cuenta y organización en la plataforma
+de servicios cloud del curso, creada en el laboratorio de la semana 1.
+Los enunciados, los proyectos base y la entrega de los trabajos se gestionan
+a través del aula virtual (Canvas). Los entregables se nombran con el formato
+ApellidoNombre_LabNN, salvo los de equipo, que usan Equipo_NN_LabNN.
+Metodología para el desarrollo de la tarea
+Los laboratorios de implementación se desarrollan de forma individual; los de
+diseño de arquitectura y los avances del proyecto final se trabajan en los
+equipos formados en la semana 2. El procedimiento de cada guía indica la
+modalidad que corresponde.
+El docente acompaña el trabajo resolviendo consultas y revisando los avances
+durante la sesión. La entrega se realiza en el aula virtual dentro del plazo
+indicado en el procedimiento.
+Procedimiento
+1. Partir del proyecto del laboratorio 15 y exportar los logs de error de las últimas dos semanas de trabajo. Dashboard → Cloud Code → Logs, en el entorno que audites (aquí production); ajusta el rango de fechas en la URL (?from=…&to=…) y escribe en «Query language» SeverityText = "ERROR" → Run Query. Resultado (consultado el 2026-10-01; no se reconsultó el 16/11): 254 entradas desde el 17 de septiembre, 238 informativas y 18 de error, todas del 29 de septiembre entre las 16:03 y las 16:45 UTC; lo anterior no se conserva. No hay botón de exportar: la consulta se guarda como enlace (Share Link) y el contenido se copia a la tabla del paso 2. Anota también el entorno de desarrollo, que es donde nacen los errores: los seis «Unhandled exception» de la S14 fueron deliberados.
+El sistema real y su frontera de autoridad, contrastado con el inventario de operaciones de la semana 2.
+2. Clasificar los errores recurrentes por causa y corregir los dos más frecuentes, dejando constancia del antes y el después. De las 18: 11 son de la S12 (8 × «Error en VistaEvento» y 3 × «Error reclamando el bonus»): Remote Config respondía 400 («Invalid request value … attributes → unity») porque la petición con atributos mandaba unity: null; se corrigió con new UnityAttributes(). 7 son de la S11 («Error en VistaTemporada»): GetLeaderboardVersionsAsync del cliente tipado lanza «Deserialization … failed» mientras la tabla no ha archivado versiones; se corrigió leyendo el cierre por REST. Después de las 16:45 hay cientos de operaciones informativas (combates, compras, estado) y ningún error. Lo que NO aparece en los logs y también es recurrente: el conflicto de write lock («El estado cambió mientras comprabas», que el módulo convierte en «vuelve a intentar») y el primer 504 tras un despliegue (arranque en frío). Al clasificar, separa tres cosas distintas: un rechazo esperado (validación, «no está en el catálogo»), un conflicto de concurrencia (se reintenta con el mismo idOperacion) y un error interno (sí se corrige); anota también el periodo que el panel realmente conserva.
+3. Revisar el código del servidor buscando filtraciones: claves escritas en el código, tokens registrados en logs y parámetros del cliente usados sin validar. Claves: una búsqueda de secret|password|api key|bearer|eyJ… en el kit y las guías solo encuentra nombres de variables de entorno y de métodos del SDK (AddUsernamePasswordAsync); ningún valor. El historial de git no tiene JWT ni secretos (se buscó por patrón en courses/C26-DVSC-2026-2, no solo en lo último que se tocó). Los identificadores de proyecto y entorno salen de context.ProjectId en el servidor y de UGS_PROJECT_ID en el script; solo aparecen escritos en las notas del vault, no en código. Tokens en logs: ninguna plantilla de log los lleva; sí llevan el playerId, y la traza de una excepción con la ruta de tu disco. Parámetros sin validar: el sondeo con valores hostiles encontró dos fallos (1 de octubre), ya corregidos. Repetido el 2026-11-16 contra development: un idOperacion de 300 000 caracteres → «idOperacion no es válido: de 1 a 64 letras…», sin guardarse; un idCompra de 100 000 → rechazado con el mismo tipo de mensaje y SIN repetir lo recibido; un héroe de 100 000 o un equipo de 4 → rechazados con una respuesta de 0,5 KB; un idNodo de 100 000 → rechazado. Y una compra con precio: 0, monedas: 999999, saldo: 999999 y playerId: otro de más se cobró igual: 500 ORO, con saldo 0 y un héroe: los parámetros extra se ignoran.
+Validacion.cs: lo que manda el cliente no se cree, antes y después.
+| Función | ¿Acepta playerId? | ¿Acepta precios/saldos? | ¿Acepta resultados? | Lo que sí recibe |
+   |---|---|---|---|---|
+   | ComprarHeroe | no (sale del token) | no (catálogo y evento en el servidor) | no | idCompra, idOperacion (validados, ≤ 64) |
+   | ResolverCombate | no | no | no (semilla y bitácora son del servidor) | equipo (≤ 3 ids validados), idRival, idOperacion |
+   | BuscarRival | no | no | no | nada |
+   | DesbloquearNodo | no | no | no | idNodo (validado) |
+   | RepetirCombate, LeerEstado, VistaEvento, VistaTemporada, ReclamarBonusBienvenida, HoraDelServidor | no | no | no | nada |
+
+   idRival puede ser el playerId de otro jugador: es intencionado (el combate contra jugadores, S09) y seguro porque la defensa de ese jugador se valida contra SU inventario protegido, no contra lo que él haya escrito en su clase pública. Las tres columnas son «no» en las diez funciones; los dos hallazgos eran de FORMA (tamaño y alfabeto), no de confianza.
+4. Verificar en el dashboard que el cliente NO puede escribir directamente en los datos sensibles y que solo las funciones de servidor los modifican. Se comprueba con el propio token del jugador (recursos/pruebas/auditar_escrituras.py, solo development, con UGS_PROJECT_ID; crea jugadores de práctica propios y no imprime tokens): escribir saldos en la clase Protected → HTTP 401 «JWT validation failed. Untrusted issuer» (el endpoint solo acepta tokens de servicio); en el lote, igual; en Default y Public → HTTP 200 (el cliente SÍ puede escribir ahí); leer Protected → HTTP 200. El script del kit nuevo hace además dos recorridos: falsifica saldo e inventario en Default/Public antes de inicializar el estado y después de LeerEstado, y comprueba también que la escritura directa de control_estado se rechaza. Salida del 2026-11-16: «OK: falsificación antes de inicializar sin efecto; Protected y control rechazados» y la misma línea para después de inicializar. Lo decisivo: tras escribir saldos = 999 999 en Default y en Public, el servidor sigue creyendo que el jugador tiene ORO 500, GEMAS 10 y ningún héroe, porque solo decide con la clase Protected. Eso es lo que hay que poder decir: el cliente puede ensuciar sus propias clases Default y Public (no se probó el límite de tamaño de Cloud Save), pero nada de lo que ahí escriba cambia el juego; que Default acepte una escritura no es una vulnerabilidad si el servidor no la usa para decidir. Complementa con el dashboard: Cloud Save → Player Data → tu jugador → pestaña Protected. Los trofeos, igual: la política S11-politica-ranking.ac niega la escritura al principal «Player» (S11).
+El cliente intenta escribir con su propio token: Protected se rechaza, Default y Public se aceptan y no cambian nada.
+5. Revisar los roles y permisos del proyecto aplicando el principio de mínimo privilegio, y rotar al menos una clave de API documentando el procedimiento. (Revisión del 2026-10-01; no se repitió el 16/11.) La cuenta de servicio dvsc-cli (la que usa el script de despliegue) tiene siete roles sobre DVSC_Lab01: Cloud Code Editor, Cloud Save Editor, Remote Config API Editor y Admin, Leaderboards Admin, Environments Viewer y Project Resource Policy Editor. Revisión: «Remote Config API Editor» probablemente sobra (Admin suele incluir lo del Editor: quítalo y comprueba que desplegar.ps1 -Simular sigue funcionando); «Leaderboards Admin» y «Remote Config Admin» solo hacían falta para CREAR la tabla y desplegar .rc, no para el día a día; y una sola cuenta hace de despliegue de desarrollo y de producción. Propuesta: una cuenta de despliegue por entorno, con los roles mínimos, y el entorno de producción solo con permisos de despliegue cuando alguien lo lanza. Rotación (no ejecutada aquí): (1) en el dashboard, Administration → Service accounts → la cuenta → crear una clave NUEVA; (2) quien administra el proyecto teclea el Key ID y el Secret en una terminal con ugs login (nunca en un chat, un archivo ni una captura); (3) ugs status confirma sin mostrarlos y desplegar.ps1 -Simular demuestra que funciona; (4) se borra la clave anterior del dashboard; (5) se anota la fecha y quién la rotó. Un hallazgo más del propio dashboard: la cuenta del docente avisa de que la verificación en dos pasos por SMS se retira; hay que pasarla a una app autenticadora.
+6. Ejecutar la auditoría de arquitectura: contrastar el diagrama de la semana 2 con el sistema desplegado y marcar lo que existe, lo que cambió y lo que falta. La tabla de la figura (parte baja) lo hace operación por operación: las siete operaciones del inventario de la S02 existen; tres CAMBIARON mucho (perfil y guardado pasaron del cliente al servidor, el combate pasó de «el cliente cuenta lo que pasó» a una semilla y equipos del servidor repetibles, y la compra dejó Economy —cerrado a proyectos nuevos— por Cloud Save y Remote Config); hay elementos que el diagrama no tenía (eventos programados, telemetría con esquema, pipeline y entornos); y faltan alertas, integración continua, respaldo de Cloud Save, límite de ritmo por jugador y rotación de claves.
+7. Actualizar el diagrama para que refleje el sistema real y anotar tres elementos de deuda técnica con su consecuencia, y con la prueba o medida que la cerraría. El diagrama actualizado es la figura del paso 1 (ahora con control_estado, los recibos y las 80 pruebas). Deuda técnica: (1) Los despliegues son manuales y production solo se puede verificar por REST (HoraDelServidor: «entorno production · kit dvsc-20261105»); la verificación económica crea jugadores de práctica y por diseño solo corre en development. production recibió el kit el 2026-11-16 (78,3 s, con -Confirmar) tras ensayarlo en development y simularlo en production: falta automatizarlo con las pruebas como condición y un procedimiento de reversión probado contra datos reales (revertir cambia el módulo, no los datos ni la configuración). (2) La idempotencia recuerda solo los últimos 20 recibos por jugador, compartidos entre compras y combates: un reintento que llegue después de 20 operaciones nuevas se aplicaría otra vez. Ya hay una prueba que lo dice (RetencionDeVeinteRecibosTieneUnLimiteExplicito, S15 paso 8), pero no una política: cuánto tiempo y cuántos recibos conservar en un servicio real. (3) Nadie mira los logs: no hay alertas, y los errores de la S11 y la S12 se descubrieron porque las verificaciones los provocaron, no porque algo sonó; además, el panel no conserva logs antiguos, así que una investigación pasada una semana ya no tiene datos.
+8. Redactar el reporte técnico final con sus tres secciones —seguridad, escalabilidad y resiliencia— apoyadas en las mediciones de los laboratorios 13, 14 y 15. Ejemplo de qué cifra sostiene cada afirmación (todas del 2026-11-16 salvo que se diga otra fecha): Seguridad — escrituras directas rechazadas (401) en Protected y en control_estado, y sin efecto en Default/Public ni antes ni después de inicializar; las diez funciones sin playerId, precios ni resultados del cliente (una compra con precio: 0 cobró 500); 2 fallos de validación hallados y corregidos (01/10) y vueltos a probar; ningún secreto en el repositorio (búsqueda del 01/10). Escalabilidad — por combate, 4 lecturas y 2 escrituras (conteo por lectura del código, pendiente de contrastar con el log operacion=; ver S14 paso 8); la proyección de costo a 10 000 jugadores sale de tu tabla de la S14, con tarifas consultadas y fechadas por ti (las anteriores de la guía, ≈ 31 USD, son de septiembre y de un código anterior); 100 combates a la vez sin fallos (87 por segundo, p95 1 020 ms). Resiliencia — sesión de 64 a 81 s bajo 2 000 ms y 30 % de cortes contra ~3 s (01/10, cliente anterior), reintentos con el mismo idOperacion sin duplicados (5 envíos: un solo efecto, ORO 150 y un héroe); la carrera de las dos compras, 0 dobles en 20; el costo de revertir (3,7 s, y ~33 s hasta que responde la versión anterior). Di también hasta dónde aguanta y qué NO se probó: no se subió de 100 peticiones a la vez, no hay una medición de arranque en frío real, no se ejercitó la verificación económica en production, y Analytics mostró datos de embudo con retraso. Separa en el reporte lo MEDIDO por ti de lo pendiente. No afirmes una transacción global entre todos los servicios: el estado protegido es consistente por el control, el ranking se publica después y puede recuperarse, y la deduplicación de Analytics es local.
+9. Preparar la presentación de la semana 17 con sus cinco bloques y ensayar la demostración en vivo del combate autoritativo. Bloques (parte D de plantillas/S16-auditoria-y-reporte.md): el problema y el juego, la arquitectura elegida y las alternativas descartadas, la demostración, las mediciones y lo que se haría distinto. Para el bloque 3, un guion que se puede ensayar: (a) un combate normal contra los Bandidos y su repetición idéntica (RepetirCombate); (b) el intento de trampa, el mismo desde el cliente: mandar un daño, un resultado o un precio como parámetro adicional y comprobar que se ignora; (c) auditar_escrituras.py: Protected rechazado con 401 y el servidor sin enterarse del 999 999 escrito en Default. Ensaya con la red mala encendida una vez, por si el día de la demo la del aula lo está.
+10. Subir a Canvas Equipo_NN_ReporteTecnicoFinal.pdf, el diagrama actualizado y la presentación.
+Conclusiones:
+Criterios de evaluación

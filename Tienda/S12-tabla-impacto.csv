@@ -1,0 +1,5 @@
+cambio,valor_base,valor_evento,ventana_UTC,metrica
+Daño de héroe,ataque 12,ataque 15 (×1.25),2027-01-01 17:05–17:12 UTC,duración media del combate y tasa de victoria
+Precio del Mago,1200 ORO,840 ORO (−30 %),2027-01-01 17:05–17:12 UTC,conversión de compra y ORO gastado por jugador
+Botín exclusivo,sin EMBLEMA_FESTIVAL,EMBLEMA_FESTIVAL ×1; peso 100,2027-01-01 17:05–17:12 UTC,combates por sesión durante la campaña
+Bonus de bienvenida,0 ORO,150 ORO para jugadores nuevos,segmento sin fecha de fin,retención al día 1 de cuentas nuevas

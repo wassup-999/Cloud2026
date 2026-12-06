@@ -13,6 +13,7 @@ namespace Cloud2026.UI
         [SerializeField] private TMP_Text balanceText;
         [SerializeField] private TMP_Text inventoryText;
         [SerializeField] private TMP_Text statusText;
+        [SerializeField] private TMP_Text eventText;
         [SerializeField] private Button buyHeroButton;
         [SerializeField] private Button buyBoxButton;
         [SerializeField] private Button retryButton;
@@ -20,15 +21,37 @@ namespace Cloud2026.UI
         [SerializeField] private GameObject mainMenuRoot;
         private bool _busy;
 
+        private void Update()
+        {
+            var liveOps = EventoLiveOps.Instancia;
+            if (eventText == null) return;
+            eventText.text = liveOps?.Campana != null && liveOps.SegundosRestantesActuales > 0
+                ? $"{liveOps.Campana.nombre} · daño ×{liveOps.Campana.multiplicadorDano:0.##} · descuento {liveOps.Campana.descuentoTienda:P0} · quedan {liveOps.Contador()}"
+                : "Sin evento activo";
+        }
+
         private void OnEnable()
         {
             if (economiaService == null) economiaService = FindFirstObjectByType<UGSEconomiaService>();
             SetStatus("Consultando la tienda segura en production…");
+            Telemetria.Registrar(Eventos.TiendaAbierta, new System.Collections.Generic.Dictionary<string, object> { ["origen"] = "menu" });
             _ = RefreshAsync();
         }
 
         public async void ComprarGuerrero() => await BuyAsync("COMPRA_GUERRERO");
         public async void ComprarCajaBasica() => await BuyAsync("COMPRA_CAJA_BASICA");
+        public async void ReclamarBonoBienvenida()
+        {
+            if (_busy || economiaService == null) return;
+            _busy = true; SetButtons(false);
+            try
+            {
+                var result = await economiaService.ReclamarBonusBienvenidaAsync();
+                SetStatus(result?.Mensaje ?? "No se pudo reclamar el bono.");
+                RenderState();
+            }
+            finally { _busy = false; SetButtons(true); }
+        }
         public void VolverAlMenu()
         {
             gameObject.SetActive(false);
@@ -65,6 +88,12 @@ namespace Cloud2026.UI
                     ? result != null && result.Repetida ? "Operación repetida: el servidor devolvió el resultado previo sin cobrar."
                                                        : $"Compra confirmada por el servidor. Saldo: {result?.Saldo} {result?.Moneda}."
                     : result?.Mensaje ?? "La compra no se completó. Revisa la consola de Unity.");
+                if (success && result != null)
+                    Telemetria.Registrar(Eventos.PersonajeComprado, new System.Collections.Generic.Dictionary<string, object>
+                    { ["heroe"] = result.Heroe ?? "", ["moneda"] = result.Moneda ?? "", ["precio"] = result.Precio });
+                else if (result != null && result.Faltante > 0)
+                    Telemetria.Registrar(Eventos.CompraFallidaSinFondos, new System.Collections.Generic.Dictionary<string, object>
+                    { ["heroe"] = purchaseId, ["faltante"] = result.Faltante });
                 RenderState();
             }
             finally { _busy = false; SetButtons(true); }

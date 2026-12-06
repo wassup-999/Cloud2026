@@ -25,6 +25,7 @@ public sealed partial class Combate
     private const string ProfileKey = "perfil";
     private const string ProgressionKey = "progresion";
     private const string SeasonKey = "temporada";
+    private const string EventKey = "campana_evento";
     private const int MaxRounds = 100;
     private readonly IGameApiClient m_Api;
 
@@ -109,6 +110,12 @@ public sealed partial class Combate
                     rivalInventory.NivelesHeroes.GetValueOrDefault(heroId, 1), settings.Progresion.Niveles.BonoPorNivel));
             }
         }
+        var nowUtc = DateTime.UtcNow;
+        var activeEvent = settings.Evento.EstaVigente(nowUtc) ? settings.Evento : null;
+        if (activeEvent != null)
+            selected = selected.Select(hero => new Combatiente(hero.Id, hero.Vida,
+                ReglasEvento.FactorDano(hero.Ataque, activeEvent, nowUtc), hero.Defensa, hero.Velocidad)).ToList();
+
         var seed = Random.Shared.Next(1, int.MaxValue);
         var battle = CombatRules.Simular(selected, enemy, seed, MaxRounds);
         battle.PlayerId = playerId;
@@ -151,7 +158,8 @@ public sealed partial class Combate
                 Experiencia = progression.Experiencia, ExperienciaGanada = xp, Subidas = progression.Subidos
             });
         }
-        battle.Botin = victory ? ReglasProgresion.TirarBotin(settings.Progresion.Botin, seed) : new List<PremioOtorgado>();
+        var loot = ReglasEvento.BotinConEvento(settings.Progresion.Botin, activeEvent, nowUtc);
+        battle.Botin = victory ? ReglasProgresion.TirarBotin(loot, seed) : new List<PremioOtorgado>();
         AplicarBotin(state, battle.Botin);
         if (battle.RecompensaOro > 0)
         {
@@ -252,7 +260,7 @@ public sealed partial class Combate
         // Las dos tablas se obtienen en una llamada con el token del jugador.
         var response = await m_Api.RemoteConfigSettings.AssignSettingsGetAsync(
             context, context.AccessToken, context.ProjectId, context.EnvironmentId,
-            "settings", new List<string> { HeroesKey, RivalsKey, ProgressionKey }, null!, default);
+            "settings", new List<string> { HeroesKey, RivalsKey, ProgressionKey, EventKey }, null!, default);
         var map = response.Data?.Configs?.Settings;
         if (map == null || !map.TryGetValue(HeroesKey, out var heroesRaw) ||
             !map.TryGetValue(RivalsKey, out var rivalsRaw) || heroesRaw == null || rivalsRaw == null)
@@ -268,7 +276,9 @@ public sealed partial class Combate
         progression.Niveles ??= new ConfiguracionNiveles();
         progression.Botin ??= ConfiguracionBotin.PorDefecto();
         progression.Nodos ??= ConfiguracionProgresion.PorDefecto().Nodos;
-        return new ConfiguracionCombate(heroes.Heroes, rivals.Rivales, rivals.Pvp ?? new RecompensaPvp(), progression);
+        var eventConfig = map.TryGetValue(EventKey, out var eventRaw) && eventRaw != null
+            ? Deserialize<ConfiguracionEvento>(eventRaw) : new ConfiguracionEvento();
+        return new ConfiguracionCombate(heroes.Heroes, rivals.Rivales, rivals.Pvp ?? new RecompensaPvp(), progression, eventConfig);
     }
 
     private async Task<Dictionary<string, Item>> ReadProtected(IExecutionContext context, string playerId)
@@ -460,9 +470,10 @@ public sealed class ConfiguracionCombate
     [JsonProperty("rivales")] public List<RivalNpc> Rivales { get; set; } = new();
     [JsonProperty("pvp")] public RecompensaPvp Pvp { get; set; } = new();
     [JsonProperty("progresion")] public ConfiguracionProgresion Progresion { get; set; } = new();
+    [JsonProperty("evento")] public ConfiguracionEvento Evento { get; set; } = new();
     public ConfiguracionCombate() { }
-    public ConfiguracionCombate(List<HeroeCombatStats> heroes, List<RivalNpc> rivals, RecompensaPvp? pvp = null, ConfiguracionProgresion? progression = null)
-    { Heroes = heroes; Rivales = rivals; Pvp = pvp ?? new RecompensaPvp(); Progresion = progression ?? ConfiguracionProgresion.PorDefecto(); }
+    public ConfiguracionCombate(List<HeroeCombatStats> heroes, List<RivalNpc> rivals, RecompensaPvp? pvp = null, ConfiguracionProgresion? progression = null, ConfiguracionEvento? eventConfig = null)
+    { Heroes = heroes; Rivales = rivals; Pvp = pvp ?? new RecompensaPvp(); Progresion = progression ?? ConfiguracionProgresion.PorDefecto(); Evento = eventConfig ?? new ConfiguracionEvento(); }
 }
 
 public sealed class TablaHeroes

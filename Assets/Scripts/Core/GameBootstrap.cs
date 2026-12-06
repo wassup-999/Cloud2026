@@ -26,6 +26,7 @@ namespace Cloud2026.Core
         [SerializeField] private bool persistAcrossScenes = true;
         [SerializeField] private UGSEconomiaService economiaService;
         [SerializeField] private UGSRemoteConfigService remoteConfigService;
+        [SerializeField] private EventoLiveOps eventoLiveOps;
 
         [Tooltip("Si es true, intenta realizar login anónimo automático tras inicializar.")]
         [SerializeField] private bool autoLoginAnonymous = false;
@@ -75,6 +76,12 @@ namespace Cloud2026.Core
                     await remoteConfigService.InicializarYDescargar();
                 }
 
+                if (eventoLiveOps != null && authService.IsSignedIn)
+                {
+                    eventoLiveOps.Iniciar();
+                    await eventoLiveOps.ActualizarAsync();
+                }
+
                 
                 if (economiaService != null)
                 {
@@ -90,6 +97,7 @@ namespace Cloud2026.Core
             turnMatchService = EnsureComponent(turnMatchService);
             cloudSaveService = EnsureComponent(cloudSaveService);
             remoteConfigService = EnsureComponent(remoteConfigService);
+            eventoLiveOps = EnsureComponent(eventoLiveOps);
             //economiaService = EnsureComponent(economiaService);
         }
 

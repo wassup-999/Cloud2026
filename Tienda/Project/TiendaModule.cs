@@ -17,6 +17,7 @@ namespace Tienda;
 public sealed class TiendaModule
 {
     private const string CatalogKey = "catalogo_economia";
+    private const string EventKey = "campana_evento";
     private const string BalanceKey = "saldos";
     private const string InventoryKey = "inventario";
     private const string OperationsKey = "operaciones";
@@ -59,6 +60,9 @@ public sealed class TiendaModule
             string.IsNullOrWhiteSpace(purchase.EntregaItem))
             return ResultadoCompra.Rechazo(playerId, idCompra, "La compra tiene datos inválidos en el catálogo.");
 
+        var activeEvent = catalog.Evento?.EstaVigente(DateTime.UtcNow) == true ? catalog.Evento : null;
+        var price = ReglasEvento.PrecioConDescuento(purchase.CuestaCantidad, purchase.EntregaItem, activeEvent, DateTime.UtcNow);
+
         var state = await LoadOrInitialize(context, playerId, catalog);
 
         // El id se busca antes de validar el saldo: un reintento devuelve el resultado original.
@@ -73,15 +77,15 @@ public sealed class TiendaModule
 
         var balance = state.Balance.Monedas.FirstOrDefault(currency => currency.Id == purchase.CuestaMoneda);
         var currentAmount = balance?.Cantidad ?? 0;
-        if (currentAmount < purchase.CuestaCantidad)
+        if (currentAmount < price)
             return ResultadoCompra.Rechazo(playerId, idCompra,
-                $"Saldo insuficiente: tienes {currentAmount} {purchase.CuestaMoneda} y necesitas {purchase.CuestaCantidad}.");
+                $"Saldo insuficiente: tienes {currentAmount} {purchase.CuestaMoneda} y necesitas {price}.", price - currentAmount);
 
         if (balance == null)
             return ResultadoCompra.Rechazo(playerId, idCompra, "El catálogo de la compra está incompleto.");
 
         // Modificar copias en memoria; las tres llaves se confirman en una sola petición.
-        balance.Cantidad -= purchase.CuestaCantidad;
+        balance.Cantidad -= price;
         if (purchase.EntregaItem.StartsWith("HEROE_", StringComparison.Ordinal))
         {
             state.Inventory.Heroes.Add(purchase.EntregaItem);
@@ -101,6 +105,7 @@ public sealed class TiendaModule
             IdCompra = idCompra,
             Heroe = purchase.EntregaItem,
             Moneda = purchase.CuestaMoneda,
+            Precio = price,
             Saldo = balance.Cantidad
         };
         state.Operations.Add(new OperacionRegistrada { IdOperacion = idOperacion, Resultado = result });
@@ -124,7 +129,7 @@ public sealed class TiendaModule
         // Remote Config es un servicio de jugador: se consulta con el token del jugador.
         var response = await m_Api.RemoteConfigSettings.AssignSettingsGetAsync(
             context, context.AccessToken, context.ProjectId, context.EnvironmentId,
-            "settings", new List<string> { CatalogKey }, null!, default);
+            "settings", new List<string> { CatalogKey, EventKey }, null!, default);
 
         if (response.Data?.Configs?.Settings == null ||
             !response.Data.Configs.Settings.TryGetValue(CatalogKey, out var raw) || raw == null)
@@ -134,6 +139,11 @@ public sealed class TiendaModule
         var catalog = JsonConvert.DeserializeObject<CatalogoEconomia>(json);
         if (catalog?.Compras == null || catalog.Monedas == null)
             throw new InvalidOperationException("El catálogo de economía no tiene compras y monedas válidas.");
+        if (response.Data.Configs.Settings.TryGetValue(EventKey, out var eventRaw) && eventRaw != null)
+        {
+            var eventJson = eventRaw is string eventText ? eventText : JsonConvert.SerializeObject(eventRaw);
+            catalog.Evento = JsonConvert.DeserializeObject<ConfiguracionEvento>(eventJson) ?? new ConfiguracionEvento();
+        }
         return catalog;
     }
 
@@ -289,6 +299,7 @@ internal sealed class CatalogoEconomia
 {
     [JsonProperty("monedas")] public List<MonedaCatalogo> Monedas { get; set; } = new();
     [JsonProperty("compras")] public List<CompraCatalogo> Compras { get; set; } = new();
+    [JsonIgnore] public ConfiguracionEvento? Evento { get; set; }
 }
 
 internal sealed class MonedaCatalogo
@@ -358,18 +369,20 @@ public sealed class ResultadoCompra
     public string Heroe { get; set; } = string.Empty;
     public string Moneda { get; set; } = string.Empty;
     public int Saldo { get; set; }
+    public int Precio { get; set; }
+    public int Faltante { get; set; }
     [JsonProperty("resultadoCombate")] public ResultadoCombate? ResultadoCombate { get; set; }
 
     public ResultadoCompra AsRepeated() => new()
     {
         Exito = Exito, Repetida = true, Conflicto = false, Mensaje = Mensaje,
-        PlayerId = PlayerId, IdCompra = IdCompra, Heroe = Heroe, Moneda = Moneda, Saldo = Saldo,
+        PlayerId = PlayerId, IdCompra = IdCompra, Heroe = Heroe, Moneda = Moneda, Precio = Precio, Faltante = Faltante, Saldo = Saldo,
         ResultadoCombate = ResultadoCombate
     };
 
-    public static ResultadoCompra Rechazo(string playerId, string idCompra, string message) => new()
+    public static ResultadoCompra Rechazo(string playerId, string idCompra, string message, int faltante = 0) => new()
     {
-        Exito = false, Mensaje = message, PlayerId = playerId, IdCompra = idCompra
+        Exito = false, Mensaje = message, PlayerId = playerId, IdCompra = idCompra, Faltante = Math.Max(0, faltante)
     };
 
     public static ResultadoCompra ConflictoDeEscritura(string playerId, string idCompra, string message) => new()

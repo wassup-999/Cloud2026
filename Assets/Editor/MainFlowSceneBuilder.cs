@@ -93,6 +93,7 @@ namespace Cloud2026.EditorTools
                 typeof(UGSProgresionService),
                 typeof(UGSRivalesService),
                 typeof(UGSRankingService),
+                typeof(EventoLiveOps),
                 typeof(GameBootstrap));
 
             var serialized = new SerializedObject(go.GetComponent<GameBootstrap>());
@@ -102,6 +103,7 @@ namespace Cloud2026.EditorTools
             UiFactory.Wire(serialized, "cloudSaveService", go.GetComponent<UGSCloudSaveService>());
             UiFactory.Wire(serialized, "economiaService", go.GetComponent<UGSEconomiaService>());
             UiFactory.Wire(serialized, "remoteConfigService", go.GetComponent<UGSRemoteConfigService>());
+            UiFactory.Wire(serialized, "eventoLiveOps", go.GetComponent<EventoLiveOps>());
             serialized.FindProperty("autoLoginAnonymous").boolValue = false;
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
@@ -186,6 +188,12 @@ namespace Cloud2026.EditorTools
                 out var linkUsernameInput, out var linkPasswordInput, out var linkButton, out var linkWithUnityButton,
                 out var playButton, out var viewProfileButton, out var storeButton,
                 out var signOutButton, out var newGuestButton, out var combatButton, out var rivalsButton, out var rankingButton);
+
+            var analyticsConsent = root.AddComponent<ConsentimientoAnalyticsUI>();
+            var acceptAnalytics = UiFactory.CreateButton(loggedIn.transform, resources, "AnalyticsConsentButton", "Aceptar analítica opcional", 48f, 20f);
+            var privacyButton = UiFactory.CreateButton(loggedIn.transform, resources, "AnalyticsPrivacyButton", "Ver política de privacidad", 48f, 20f);
+            UnityEventTools.AddPersistentListener(acceptAnalytics.onClick, analyticsConsent.Aceptar);
+            UnityEventTools.AddPersistentListener(privacyButton.onClick, analyticsConsent.VerPolitica);
 
             // "Ver perfil" no pasa por AnonymousLoginUI (que sólo conoce UN
             // gameplayRoot, el de "Jugar"): se engancha aquí como listener
@@ -453,6 +461,7 @@ namespace Cloud2026.EditorTools
             var buyBox = UiFactory.CreateButton(root.transform, resources, "BuyBoxButton", "Comprar caja básica", 52f, 24f);
             var retry = UiFactory.CreateButton(root.transform, resources, "RetryPurchaseButton", "Reenviar última compra (mismo idOperacion)", 52f, 22f);
             var status = UiFactory.CreateText(root.transform, resources, "StoreStatus", "", 18f, 58f, UiFactory.SubtleText);
+            var eventStatus = UiFactory.CreateText(root.transform, resources, "EventStatus", "Sin evento activo", 18f, 42f, new Color(1f, 0.82f, 0.35f));
             var back = UiFactory.CreateButton(root.transform, resources, "BackToMenuButton", "Volver al menú", 46f, 20f);
 
             var serialized = new SerializedObject(panel);
@@ -460,6 +469,7 @@ namespace Cloud2026.EditorTools
             UiFactory.Wire(serialized, "balanceText", balances);
             UiFactory.Wire(serialized, "inventoryText", inventory);
             UiFactory.Wire(serialized, "statusText", status);
+            UiFactory.Wire(serialized, "eventText", eventStatus);
             UiFactory.Wire(serialized, "buyHeroButton", buyHero);
             UiFactory.Wire(serialized, "buyBoxButton", buyBox);
             UiFactory.Wire(serialized, "retryButton", retry);

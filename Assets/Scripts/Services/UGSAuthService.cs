@@ -584,6 +584,7 @@ namespace Cloud2026.Services
         {
             string playerId = AuthenticationService.Instance.PlayerId;
             Debug.Log($"[UGSAuthService] Evento SignedIn recibido. PlayerId: {playerId}");
+            Telemetria.IniciarSiAceptado();
             OnSignedIn?.Invoke(playerId);
         }
 

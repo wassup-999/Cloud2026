@@ -5,6 +5,41 @@ namespace TestProject;
 
 public class ProgressionTests
 {
+    private static readonly System.DateTime InicioEvento = new(2027, 1, 1, 0, 0, 0, System.DateTimeKind.Utc);
+
+    private static Tienda.ConfiguracionEvento EventoActivo() => new()
+    {
+        Activo = true, InicioUtc = "2026-12-31T00:00:00Z", FinUtc = "2027-01-02T00:00:00Z",
+        MultiplicadorDano = 1.25m, DescuentoTienda = 0.3m, HeroesEspeciales = new() { "HEROE_MAGO" },
+        BotinExclusivo = new() { new Tienda.PremioBotin { Id = "EMBLEMA_FESTIVAL", Tipo = "objeto", Cantidad = 1, Peso = 100 } }
+    };
+
+    [Test]
+    public void EventScalesAttackOnlyInsideUtcWindow()
+    {
+        Assert.That(Tienda.ReglasEvento.FactorDano(12, EventoActivo(), InicioEvento), Is.EqualTo(15));
+        Assert.That(Tienda.ReglasEvento.FactorDano(12, EventoActivo(), InicioEvento.AddDays(2)), Is.EqualTo(12));
+    }
+
+    [Test]
+    public void EventDiscountAppliesOnlyToConfiguredHeroesAndActiveWindow()
+    {
+        Assert.That(Tienda.ReglasEvento.PrecioConDescuento(1200, "HEROE_MAGO", EventoActivo(), InicioEvento), Is.EqualTo(840));
+        Assert.That(Tienda.ReglasEvento.PrecioConDescuento(1200, "HEROE_GUERRERO", EventoActivo(), InicioEvento), Is.EqualTo(1200));
+        Assert.That(Tienda.ReglasEvento.PrecioConDescuento(1200, "HEROE_MAGO", EventoActivo(), InicioEvento.AddDays(2)), Is.EqualTo(1200));
+    }
+
+    [Test]
+    public void EventLootAddsExclusivePrizeWithoutMutatingBaseTable()
+    {
+        var baseLoot = Tienda.ConfiguracionBotin.PorDefecto();
+        var enhanced = Tienda.ReglasEvento.BotinConEvento(baseLoot, EventoActivo(), InicioEvento);
+        Assert.That(enhanced.Premios.Any(item => item.Id == "EMBLEMA_FESTIVAL"), Is.True);
+        Assert.That(baseLoot.Premios.Any(item => item.Id == "EMBLEMA_FESTIVAL"), Is.False);
+        var inactive = Tienda.ReglasEvento.BotinConEvento(baseLoot, EventoActivo(), InicioEvento.AddDays(2));
+        Assert.That(inactive.Premios.Any(item => item.Id == "EMBLEMA_FESTIVAL"), Is.False);
+    }
+
     [Test]
     public void TrophiesNeverBecomeNegativeAcrossTenThousandBattles()
     {
