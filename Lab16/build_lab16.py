@@ -1,6 +1,7 @@
 from pathlib import Path
 from docx import Document
 from docx.shared import Inches
+from docx.enum.text import WD_ALIGN_PARAGRAPH
 from pptx import Presentation
 from pptx.util import Inches as PptInches, Pt as PptPt
 from pptx.dml.color import RGBColor
@@ -16,6 +17,12 @@ for title,body in [
  d.add_heading(title,1); d.add_paragraph(body)
 d.add_heading('Arquitectura y demostración',1)
 d.add_paragraph('Se adjunta arquitectura-actual.mmd y un guion de presentación de cinco bloques en reporte-tecnico-final.md. La demostración con UGS necesita ejecutarse en development; las capturas de logs, Protected y Dashboard deben completarse allí.')
+d.add_heading('Captura del Dashboard',1)
+d.add_paragraph('El 6 de diciembre de 2026 se consultó Cloud Code → Logs en development. En el rango visible del 29 de noviembre al 6 de diciembre no aparecen entradas. La guía pide dos semanas; este panel se revisó por siete días, así que el resultado es parcial y no permite afirmar que no hubo errores en todo el periodo. Se ocultó el nombre de la cuenta en la captura.')
+img=d.add_picture(str(root/'Lab16'/'Evidence'/'2026-12-06_cloudcode_logs_development_7d.png'),width=Inches(6.5))
+d.paragraphs[-1].alignment=WD_ALIGN_PARAGRAPH.CENTER
+p=d.add_paragraph('Figura 1. Cloud Code Logs, entorno development, rango de siete días sin entradas visibles.')
+p.alignment=WD_ALIGN_PARAGRAPH.CENTER
 d.add_paragraph('El formato de entrega de equipo `Equipo_NN` requiere el número de equipo, no presente en los archivos proporcionados. Se entrega una versión personal identificada por MontgomeryMichael y no se inventa el NN.')
 for sec in d.sections: sec.top_margin=Inches(.7); sec.bottom_margin=Inches(.7)
 d.save(str(out)); print(out)
@@ -24,9 +31,9 @@ slides=[
 ('Cloud2026: cierre técnico','Auditoría S16 · Michael Montgomery Rosell · Corte local 06/12/2026'),
 ('1. Problema','Proteger economía y resultados del cliente; habilitar LiveOps y analítica con consentimiento.'),
 ('2. Arquitectura','Unity cliente → Cloud Code Tienda → Protected Cloud Save. Remote Config sirve valores; Leaderboards se actualiza después. Analytics requiere consentimiento. Ver arquitectura-actual.mmd.'),
-('3. Demostración','Guion: combate + reintento idéntico; mostrar que parámetros manipulados no son autoridad; revisar Protected. Evento LiveOps requiere override habilitado en Dashboard.'),
-('4. Evidencia disponible','Unity EditMode pasó 43/43 pruebas. Esto no es la suite NUnit de Cloud Code, que sigue pendiente. Conteos son lectura del código, no métricas observadas. Sin stress/latencia medidos en esta sesión.'),
-('5. Qué haría distinto','Instrumentar Metricas sin datos personales; diagnosticar la suite NUnit de Cloud Code; desplegar dev con test gate; medir carga y red; fijar retención de recibos; validar roles y logs en Dashboard.')]
+('3. Demostración','Guion: combate + reintento idéntico; demostrar que parámetros manipulados no son autoridad; verificar Protected con auditoría real antes de presentarla. Logs development: sin entradas visibles en el rango de siete días capturado.'),
+('4. Evidencia disponible','PowerShell del usuario muestra UGS autenticado y development configurado. El Dashboard muestra 7 días sin logs. dotnet test compiló, pero el runner no terminó; Unity EditMode previo: 43/43, suite del cliente. Sin stress/latencia medidos en este corte.'),
+('5. Qué haría distinto','Habilitar acceso de CLI en el proceso autorizado; reparar y ejecutar NUnit; instrumentar Metricas; medir carga/red/carrera; auditar Protected, roles y los últimos 14 días; fijar retención de recibos.')]
 for title,body in slides:
  slide=ppt.slides.add_slide(ppt.slide_layouts[6]); bg=slide.background.fill; bg.solid(); bg.fore_color.rgb=RGBColor(18,35,58)
  box=slide.shapes.add_textbox(PptInches(.8),PptInches(.7),PptInches(11.8),PptInches(1.1)); tf=box.text_frame; tf.text=title

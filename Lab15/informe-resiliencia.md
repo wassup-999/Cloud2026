@@ -1,20 +1,23 @@
 # Lab 15 — Informe de pruebas y resiliencia
 
-Fecha del intento: 2026-12-06. Entorno: pruebas locales; no se llamó al backend.
+Fecha de corte: 6 de diciembre de 2026. El desarrollo local se hizo sobre `Tienda`; las pruebas de red y carga contra UGS no se ejecutaron en este corte.
 
-## Cobertura local
-La suite existente incluye repetición determinista por semilla, no mutación del equipo, estabilidad de orden, daño mínimo, límite de rondas y estructura del resultado. Añadí casos para equipo vacío (entrada inválida), empate por límite y selección/vida de objetivos. Estos cubren reglas puras y no acreditan integración de Cloud Save.
+## Pruebas unitarias
 
-## Ejecución
-Unity EditMode pasó **43/43 pruebas** el 6 de diciembre de 2026 (job `2bde289d8b284de884fb382e05c5f945`). Esto valida reglas y componentes del cliente Unity. No es la suite NUnit de Cloud Code.
+La suite NUnit de Cloud Code contiene casos de combate, progresión, validación de rivales y recibos. `dotnet test Tienda/TestProject/TestProject.csproj -c Release --no-restore` compiló `Tienda.dll` y `TestProject.dll`, pero el runner se quedó después de anunciar que encontró un ensamblado. Se detuvo sin resumen de resultados. No se reporta como suite aprobada. Unity EditMode había pasado 43/43 en esta sesión anterior del 6 de diciembre; son pruebas del cliente Unity, no de Cloud Code.
 
-La suite NUnit de `Tienda/TestProject/TestProject.csproj` sigue pendiente. Un intento anterior identificó el ensamblado, pero quedó detenido tras “1 archivos de prueba … coincidieron” y se interrumpió a los 40 s. No se atribuye ese conteo a las 43 pruebas de Unity.
+## Configuración UGS observada
 
-## Resultados de red/concurrencia
-Pendiente: latencia 2000 ms/pérdida 30 %, reintentos reales, retención de recibos con 21 operaciones, 50 llamadas simultáneas y 20 carreras de compra. El usuario mostró autenticación de UGS CLI y despliegue exitoso a development en su consola; este checkout no tiene la configuración local de esa CLI ni un bot de carga, por lo que no se ejecutaron peticiones de prueba en la nube ni se inventaron tiempos, percentiles o conteos.
+La captura suministrada por el usuario muestra `ugs status` usando una cuenta de servicio, el proyecto `78b3ed69-6fd6-4d8a-911c-2fd37ae72e33` y el entorno `development` seleccionado. Esta es evidencia de la PowerShell del usuario. La CLI disponible en el proceso aislado de Codex no hereda esas credenciales ni configuración, por lo que no se ejecutaron llamadas autenticadas a development.
 
-## Riesgos que deben cerrarse
-- No afirmar idempotencia concurrente hasta medir estado final del jugador bajo reintentos y colisiones de write-lock.
-- Definir retención por tiempo/cantidad y documentar qué ocurre al vencer; la implementación actual limita operaciones a 20.
-- Usar usuarios efímeros de development y no guardar tokens en scripts o salidas.
-- Para carga, detener el ensayo ante 429/errores de autenticación y registrar p50, p95, peor caso y tasa de error.
+## Pruebas de resiliencia pendientes
+
+- Simular 2000 ms de latencia y 30 % de pérdida, registrar intentos y duración de la sesión.
+- Repetir compra y combate con el mismo `idOperacion`; comprobar efectos en el estado del jugador.
+- Confirmar el límite actual de 20 recibos y fijar una política temporal para producción.
+- Ejecutar 50 peticiones concurrentes y dos compras simultáneas sobre un mismo jugador; medir media, p95, peor caso y errores.
+- Capturar salidas reales de red, bot y Dashboard. No se agregaron métricas inventadas ni capturas de ejecuciones no realizadas.
+
+## Riesgo y política
+
+No afirmar idempotencia concurrente hasta comprobar el estado final en Cloud Save. En una prueba autorizada de carga, usar usuarios efímeros en development, detenerse ante 429 o errores de autenticación y nunca guardar tokens en el repositorio. El historial de 20 operaciones no es una retención temporal: un reintento fuera de la ventana puede procesarse como nuevo.

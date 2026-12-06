@@ -22,7 +22,7 @@ def footer(c,d):
     c.setFont('Helvetica',8); c.setFillColor(colors.HexColor('#536477')); c.drawString(.72*inch,.38*inch,'Cloud2026 | Lab 16 | 06-12-2026'); c.drawRightString(7.78*inch,.38*inch,str(d.page)); c.restoreState()
 doc=SimpleDocTemplate(str(out),pagesize=letter,leftMargin=.75*inch,rightMargin=.75*inch,topMargin=.72*inch,bottomMargin=.78*inch,title='Lab 16 - Reporte tecnico final',author='Michael Montgomery Rosell')
 story=[Spacer(1,.28*inch),Paragraph('Cloud2026: reporte técnico final',styles['ReportTitle']),Paragraph('Auditoría de seguridad, escalabilidad y resiliencia<br/>Michael Montgomery Rosell | 6 de diciembre de 2026',styles['Bodyx'])]
-flag=Table([[Paragraph('<b>Estado de evidencia</b>',styles['Bodyx']),Paragraph('Corte local. Las pruebas de servicio, Dashboard y carga no se repitieron en esta sesión.',styles['Bodyx'])]],colWidths=[1.45*inch,5.25*inch])
+flag=Table([[Paragraph('<b>Estado de evidencia</b>',styles['Bodyx']),Paragraph('Se consultó Cloud Code Logs en development durante 7 días, sin entradas visibles. El rango de 14 días, las pruebas de servicio y la carga siguen pendientes.',styles['Bodyx'])]],colWidths=[1.45*inch,5.25*inch])
 flag.setStyle(TableStyle([('BACKGROUND',(0,0),(0,0),light),('BOX',(0,0),(-1,-1),.5,colors.HexColor('#CCD7E0')),('VALIGN',(0,0),(-1,-1),'TOP'),('LEFTPADDING',(0,0),(-1,-1),8),('RIGHTPADDING',(0,0),(-1,-1),8),('TOPPADDING',(0,0),(-1,-1),7),('BOTTOMPADDING',(0,0),(-1,-1),3)]))
 story += [flag,Spacer(1,8)]
 for raw in (root/'Lab16'/'reporte-tecnico-final.md').read_text(encoding='utf-8').splitlines():

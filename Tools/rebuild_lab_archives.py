@@ -23,6 +23,15 @@ REPLACEMENTS = {
         "Evidence/2026-12-06_Analytics-parameter-faltante.jpg": "Lab13/Evidence/2026-12-06_Analytics-parameter-faltante.jpg",
         "Evidence/2026-12-06_Analytics-event-juego_iniciado.jpg": "Lab13/Evidence/2026-12-06_Analytics-event-juego_iniciado.jpg",
         "Evidence/2026-12-06_Analytics-event-tutorial_completado.jpg": "Lab13/Evidence/2026-12-06_Analytics-event-tutorial_completado.jpg",
+        "Evidence/2026-12-06_Analytics-event-primer_combate_iniciado.jpg": "Lab13/Evidence/2026-12-06_Analytics-event-primer_combate_iniciado.jpg",
+        "Evidence/2026-12-06_Analytics-event-combate_iniciado.jpg": "Lab13/Evidence/2026-12-06_Analytics-event-combate_iniciado.jpg",
+        "Evidence/2026-12-06_Analytics-event-combate_ganado.jpg": "Lab13/Evidence/2026-12-06_Analytics-event-combate_ganado.jpg",
+        "Evidence/2026-12-06_Analytics-event-combate_perdido.jpg": "Lab13/Evidence/2026-12-06_Analytics-event-combate_perdido.jpg",
+        "Evidence/2026-12-06_Analytics-event-tienda_abierta.jpg": "Lab13/Evidence/2026-12-06_Analytics-event-tienda_abierta.jpg",
+        "Evidence/2026-12-06_Analytics-event-personaje_comprado.jpg": "Lab13/Evidence/2026-12-06_Analytics-event-personaje_comprado.jpg",
+        "Evidence/2026-12-06_Analytics-event-compra_fallida_sin_fondos.jpg": "Lab13/Evidence/2026-12-06_Analytics-event-compra_fallida_sin_fondos.jpg",
+        "Evidence/2026-12-06_Analytics-Funnel-setup-no-data.jpg": "Lab13/Evidence/2026-12-06_Analytics-Funnel-setup-no-data.jpg",
+        "Evidence/2026-12-06_Analytics-DataExplorer-heroe.jpg": "Lab13/Evidence/2026-12-06_Analytics-DataExplorer-heroe.jpg",
     },
     14: {
         "MontgomeryMichael_Lab14.docx": "Lab14/MontgomeryMichael_Lab14.docx",
@@ -30,12 +39,14 @@ REPLACEMENTS = {
     15: {
         "MontgomeryMichael_Lab15.docx": "Lab15/MontgomeryMichael_Lab15.docx",
         "informe-resiliencia.md": "Lab15/informe-resiliencia.md",
+        "Evidence/2026-12-06_ugs_status_development_user_terminal.png": "Lab15/Evidence/2026-12-06_ugs_status_development_user_terminal.png",
     },
     16: {
         "MontgomeryMichael_Lab16.docx": "Lab16/MontgomeryMichael_Lab16.docx",
         "reporte-tecnico-final.md": "Lab16/reporte-tecnico-final.md",
         "MontgomeryMichael_Lab16_ReporteTecnicoFinal.pdf": "Lab16/output/pdf/MontgomeryMichael_Lab16_ReporteTecnicoFinal.pdf",
         "MontgomeryMichael_Lab16.pptx": "Lab16/MontgomeryMichael_Lab16.pptx",
+        "Evidence/2026-12-06_cloudcode_logs_development_7d.png": "Lab16/Evidence/2026-12-06_cloudcode_logs_development_7d.png",
     },
 }
 
