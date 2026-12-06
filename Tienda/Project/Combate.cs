@@ -24,6 +24,7 @@ public sealed partial class Combate
     private const string OperationsKey = "operaciones";
     private const string ProfileKey = "perfil";
     private const string ProgressionKey = "progresion";
+    private const string SeasonKey = "temporada";
     private const int MaxRounds = 100;
     private readonly IGameApiClient m_Api;
 
@@ -162,12 +163,12 @@ public sealed partial class Combate
         if (battle.Resultado == "victoria")
         {
             state.Progress.Ganados++;
-            state.Progress.Trofeos = checked(state.Progress.Trofeos + battle.TrofeosRival);
+            state.Progress.Trofeos = ReglasRanking.CambioDeTrofeos(state.Progress.Trofeos, true, battle.TrofeosRival);
         }
         else if (battle.Resultado == "derrota")
         {
             state.Progress.Perdidos++;
-            state.Progress.Trofeos = Math.Max(0, state.Progress.Trofeos - battle.TrofeosRival / 2);
+            state.Progress.Trofeos = ReglasRanking.CambioDeTrofeos(state.Progress.Trofeos, false, battle.TrofeosRival);
         }
         battle.Saldos = state.Balance;
         battle.Progreso = state.Progress;
@@ -207,6 +208,10 @@ public sealed partial class Combate
         {
             throw new InvalidOperationException("El estado cambió durante el combate. Vuelve a intentarlo.", exception);
         }
+
+        // La escritura protegida del combate es la fuente de verdad. El ranking es
+        // secundario y keepLatest necesita publicar el total, nunca el delta.
+        battle.PuestoEnRanking = await PublicarTrofeosAsync(context, playerId, state.Progress.Trofeos);
 
         battle.Saldos = state.Balance;
         battle.Progreso = state.Progress;
@@ -536,6 +541,7 @@ public sealed class ResultadoCombate
     [JsonProperty("fechaUtc")] public string FechaUtc { get; set; } = string.Empty;
     [JsonProperty("repeticion")] public bool Repeticion { get; set; }
     [JsonProperty("idOperacion")] public string IdOperacion { get; set; } = string.Empty;
+    [JsonProperty("puestoEnRanking")] public int PuestoEnRanking { get; set; }
     [JsonProperty("conflicto")] public bool Conflicto { get; set; }
     [JsonProperty("experienciaCombate")] public int ExperienciaCombate { get; set; }
     [JsonProperty("experienciaCuentaGanada")] public int ExperienciaCuentaGanada { get; set; }
@@ -565,6 +571,7 @@ public sealed class ResultadoCombate
         EquipoRivalInicial = EquipoRivalInicial, EquipoPropioFinal = EquipoPropioFinal,
         EquipoRivalFinal = EquipoRivalFinal, BattleLog = BattleLog, RecompensaOro = RecompensaOro,
         TrofeosRival = TrofeosRival, FechaUtc = FechaUtc, Repeticion = true, IdOperacion = IdOperacion,
+        PuestoEnRanking = PuestoEnRanking,
         ExperienciaCombate = ExperienciaCombate, ExperienciaCuentaGanada = ExperienciaCuentaGanada,
         NivelCuentaAntes = NivelCuentaAntes, SubidasNivelCuenta = SubidasNivelCuenta, Perfil = Perfil,
         HeroesProgresados = HeroesProgresados, VidaFinalPropio = VidaFinalPropio, Botin = Botin,

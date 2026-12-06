@@ -92,6 +92,7 @@ namespace Cloud2026.EditorTools
                 typeof(UGSCombateService),
                 typeof(UGSProgresionService),
                 typeof(UGSRivalesService),
+                typeof(UGSRankingService),
                 typeof(GameBootstrap));
 
             var serialized = new SerializedObject(go.GetComponent<GameBootstrap>());
@@ -125,7 +126,8 @@ namespace Cloud2026.EditorTools
             var tiendaRoot = BuildTiendaRoot(canvasTransform, resources);
             var combateRoot = BuildCombateRoot(canvasTransform, resources);
             var rivalesRoot = BuildRivalesRoot(canvasTransform, resources);
-            var loginRoot = BuildLoginRoot(canvasTransform, resources, partidaRoot, perfilRoot, tiendaRoot, combateRoot, rivalesRoot);
+            var rankingRoot = BuildRankingRoot(canvasTransform, resources);
+            var loginRoot = BuildLoginRoot(canvasTransform, resources, partidaRoot, perfilRoot, tiendaRoot, combateRoot, rivalesRoot, rankingRoot);
 
             var storeSerialized = new SerializedObject(tiendaRoot.GetComponent<UGSTiendaPanel>());
             UiFactory.Wire(storeSerialized, "mainMenuRoot", loginRoot);
@@ -139,6 +141,11 @@ namespace Cloud2026.EditorTools
             UiFactory.Wire(rivalsSerialized, "mainMenuRoot", loginRoot);
             UiFactory.Wire(rivalsSerialized, "rivalesService", Object.FindFirstObjectByType<UGSRivalesService>());
             rivalsSerialized.ApplyModifiedPropertiesWithoutUndo();
+
+            var rankingSerialized = new SerializedObject(rankingRoot.GetComponent<UGSRankingPanel>());
+            UiFactory.Wire(rankingSerialized, "mainMenuRoot", loginRoot);
+            UiFactory.Wire(rankingSerialized, "rankingService", Object.FindFirstObjectByType<UGSRankingService>());
+            rankingSerialized.ApplyModifiedPropertiesWithoutUndo();
 
             var turnMatchPanel = partidaRoot.GetComponent<TurnMatchPanel>();
             var partidaSerialized = new SerializedObject(turnMatchPanel);
@@ -157,13 +164,14 @@ namespace Cloud2026.EditorTools
             tiendaRoot.SetActive(false);
             combateRoot.SetActive(false);
             rivalesRoot.SetActive(false);
+            rankingRoot.SetActive(false);
         }
 
         // --- Login + Menú principal -----------------------------------------
 
         private static GameObject BuildLoginRoot(
             Transform parent, TMP_DefaultControls.Resources resources, GameObject partidaRoot, GameObject perfilRoot,
-            GameObject tiendaRoot, GameObject combateRoot, GameObject rivalesRoot)
+            GameObject tiendaRoot, GameObject combateRoot, GameObject rivalesRoot, GameObject rankingRoot)
         {
             var root = UiFactory.CreatePanel(parent, "LoginRoot", PanelWidth, withBackground: true);
 
@@ -177,7 +185,7 @@ namespace Cloud2026.EditorTools
                 out var playerIdText, out var accountStateText, out var linkGroup,
                 out var linkUsernameInput, out var linkPasswordInput, out var linkButton, out var linkWithUnityButton,
                 out var playButton, out var viewProfileButton, out var storeButton,
-                out var signOutButton, out var newGuestButton, out var combatButton, out var rivalsButton);
+                out var signOutButton, out var newGuestButton, out var combatButton, out var rivalsButton, out var rankingButton);
 
             // "Ver perfil" no pasa por AnonymousLoginUI (que sólo conoce UN
             // gameplayRoot, el de "Jugar"): se engancha aquí como listener
@@ -191,6 +199,8 @@ namespace Cloud2026.EditorTools
             UnityEventTools.AddBoolPersistentListener(combatButton.onClick, combateRoot.SetActive, true);
             UnityEventTools.AddBoolPersistentListener(rivalsButton.onClick, root.SetActive, false);
             UnityEventTools.AddBoolPersistentListener(rivalsButton.onClick, rivalesRoot.SetActive, true);
+            UnityEventTools.AddBoolPersistentListener(rankingButton.onClick, root.SetActive, false);
+            UnityEventTools.AddBoolPersistentListener(rankingButton.onClick, rankingRoot.SetActive, true);
 
             // Compartidos entre AnonymousLoginUI y AccountUI: una sola línea de
             // estado y un solo spinner para toda el área de login, no una por
@@ -274,7 +284,8 @@ namespace Cloud2026.EditorTools
             out UnityEngine.UI.Button playButton, out UnityEngine.UI.Button viewProfileButton,
             out UnityEngine.UI.Button storeButton,
             out UnityEngine.UI.Button signOutButton, out UnityEngine.UI.Button newGuestButton,
-            out UnityEngine.UI.Button combatButton, out UnityEngine.UI.Button rivalsButton)
+            out UnityEngine.UI.Button combatButton, out UnityEngine.UI.Button rivalsButton,
+            out UnityEngine.UI.Button rankingButton)
         {
             var panel = UiFactory.CreatePanel(parent, "LoggedInPanel", PanelWidth - 40f, withBackground: false);
 
@@ -289,6 +300,7 @@ namespace Cloud2026.EditorTools
             storeButton = UiFactory.CreateButton(panel.transform, resources, "StoreButton", "Tienda segura", 56f, 24f);
             combatButton = UiFactory.CreateButton(panel.transform, resources, "CombatButton", "Combate en la nube", 56f, 24f);
             rivalsButton = UiFactory.CreateButton(panel.transform, resources, "RivalsButton", "Buscar rivales", 56f, 24f);
+            rankingButton = UiFactory.CreateButton(panel.transform, resources, "RankingButton", "Ranking global", 56f, 24f);
             signOutButton = UiFactory.CreateButton(panel.transform, resources, "SignOutButton", "Cerrar sesión", 48f, 20f);
             newGuestButton = UiFactory.CreateButton(panel.transform, resources, "NewGuestButton", "Nuevo invitado", 48f, 20f);
 
@@ -387,6 +399,25 @@ namespace Cloud2026.EditorTools
             UnityEventTools.AddPersistentListener(read.onClick, panel.Leer);
             UnityEventTools.AddPersistentListener(probe.onClick, panel.ProbarEscrituraAjena);
             UnityEventTools.AddPersistentListener(attack.onClick, panel.Atacar);
+            UnityEventTools.AddPersistentListener(back.onClick, panel.Volver);
+            return root;
+        }
+
+        private static GameObject BuildRankingRoot(Transform parent, TMP_DefaultControls.Resources resources)
+        {
+            var root = UiFactory.CreatePanel(parent, "RankingRoot", PanelWidth, withBackground: true);
+            var panel = root.AddComponent<UGSRankingPanel>();
+            UiFactory.CreateText(root.transform, resources, "Title", "Ranking global de trofeos", 34f, 46f, Color.white);
+            var status = UiFactory.CreateText(root.transform, resources, "RankingStatus", "", 17f, 36f, UiFactory.SubtleText);
+            var entries = UiFactory.CreateText(root.transform, resources, "RankingEntries", "", 18f, 330f, Color.white, TextAlignmentOptions.TopLeft);
+            var refresh = UiFactory.CreateButton(root.transform, resources, "RankingRefreshButton", "Actualizar ranking", 44f, 20f);
+            var back = UiFactory.CreateButton(root.transform, resources, "RankingBackButton", "Volver al menú", 44f, 20f);
+            var serialized = new SerializedObject(panel);
+            UiFactory.Wire(serialized, "statusText", status);
+            UiFactory.Wire(serialized, "entriesText", entries);
+            UiFactory.Wire(serialized, "refreshButton", refresh);
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            UnityEventTools.AddPersistentListener(refresh.onClick, panel.Refrescar);
             UnityEventTools.AddPersistentListener(back.onClick, panel.Volver);
             return root;
         }

@@ -6,6 +6,26 @@ namespace TestProject;
 public class ProgressionTests
 {
     [Test]
+    public void TrophiesNeverBecomeNegativeAcrossTenThousandBattles()
+    {
+        var random = new System.Random(1102);
+        var total = 0;
+        for (var i = 0; i < 10_000; i++)
+        {
+            total = ReglasRanking.CambioDeTrofeos(total, random.Next(2) == 0, random.Next(0, 101));
+            Assert.That(total, Is.GreaterThanOrEqualTo(0));
+        }
+    }
+
+    [Test]
+    public void TrophiesAddOnVictoryAndSubtractHalfOnDefeatWithZeroFloor()
+    {
+        Assert.That(ReglasRanking.CambioDeTrofeos(0, true, 5), Is.EqualTo(5));
+        Assert.That(ReglasRanking.CambioDeTrofeos(5, false, 20), Is.Zero);
+        Assert.That(ReglasRanking.CambioDeTrofeos(0, false, 20), Is.Zero);
+    }
+
+    [Test]
     public void VictoryElevenTurnsAwardsSixtyOneExperience()
     {
         Assert.That(ReglasProgresion.ExperienciaDelCombate(new(), true, 11), Is.EqualTo(61));
