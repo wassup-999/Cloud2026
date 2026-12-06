@@ -13,6 +13,7 @@ namespace Cloud2026.UI
     {
         [SerializeField] private UGSCombateService combateService;
         [SerializeField] private UGSEconomiaService economiaService;
+        [SerializeField] private UGSProgresionService progresionService;
         [SerializeField] private TMP_InputField teamInput;
         [SerializeField] private TMP_InputField rivalInput;
         [SerializeField] private TMP_Text stateText;
@@ -20,6 +21,8 @@ namespace Cloud2026.UI
         [SerializeField] private Button fightButton;
         [SerializeField] private Button repeatButton;
         [SerializeField] private Button backButton;
+        [SerializeField] private TMP_InputField nodeInput;
+        [SerializeField] private Button unlockNodeButton;
         [SerializeField] private GameObject mainMenuRoot;
         private bool busy;
 
@@ -27,6 +30,7 @@ namespace Cloud2026.UI
         {
             if (combateService == null) combateService = FindFirstObjectByType<UGSCombateService>();
             if (economiaService == null) economiaService = FindFirstObjectByType<UGSEconomiaService>();
+            if (progresionService == null) progresionService = FindFirstObjectByType<UGSProgresionService>();
             if (combateService != null)
             {
                 combateService.AccionReproducida -= OnAction;
@@ -37,6 +41,8 @@ namespace Cloud2026.UI
             if (teamInput != null && string.IsNullOrWhiteSpace(teamInput.text))
                 teamInput.text = "HEROE_GUERRERO";
             if (rivalInput != null && string.IsNullOrWhiteSpace(rivalInput.text)) rivalInput.text = "bandidos";
+            if (nodeInput != null && string.IsNullOrWhiteSpace(nodeInput.text)) nodeInput.text = "TALENTO_ATAQUE_1";
+            if (progresionService != null) _ = progresionService.RefrescarAsync("ANTES DEL COMBATE");
             if (logText != null) logText.text = "El servidor crea la semilla y calcula cada acción.";
             SetState("Elige héroes que ya posees y un id de rivales_npc.");
         }
@@ -61,7 +67,9 @@ namespace Cloud2026.UI
             try
             {
                 var result = await combateService.PelearAsync(team, rival);
-                if (result != null) SetState($"Combate {result.Resultado}; semilla {result.Semilla}; premio {result.RecompensaOro} ORO.");
+                if (result != null) SetState($"Combate {result.Resultado}; {result.ExperienciaCombate} XP; " +
+                    $"cuenta n{result.Perfil?.nivelCuenta} (+{result.SubidasNivelCuenta}); botín {string.Join(", ", result.Botin.ConvertAll(x => x.id))}; " +
+                    $"id {result.IdOperacion}.");
             }
             catch (Exception exception)
             {
@@ -77,13 +85,26 @@ namespace Cloud2026.UI
             busy = true;
             SetButtons(false);
             if (logText != null) logText.text = string.Empty;
-            SetState("Reproduciendo otra vez el último combate con la misma semilla.");
+            SetState("Reenviando el mismo idOperacion para comprobar idempotencia.");
             try
             {
-                var result = await combateService.RepetirAsync();
-                if (result != null) SetState($"Repetición {(result.Repeticion ? "idéntica" : "no marcada")}; no se vuelve a premiar.");
+                var result = await combateService.ReintentarMismoAsync();
+                if (result != null) SetState($"Repetición {(result.Repeticion ? "idéntica" : "no marcada")}; mismo id {result.IdOperacion}; no se vuelve a premiar.");
             }
             catch (Exception exception) { SetState("No se pudo repetir: " + exception.Message); }
+            finally { busy = false; SetButtons(true); }
+        }
+
+        public async void DesbloquearNodo()
+        {
+            if (busy || progresionService == null) return;
+            busy = true; SetButtons(false);
+            try
+            {
+                var result = await progresionService.DesbloquearNodoAsync(nodeInput?.text);
+                SetState(result == null ? "Respuesta de nodo vacía." : $"Nodo {result.IdNodo}: {result.Mensaje}");
+            }
+            catch (Exception exception) { SetState("Desbloqueo rechazado: " + exception.Message); }
             finally { busy = false; SetButtons(true); }
         }
 
@@ -114,6 +135,7 @@ namespace Cloud2026.UI
         {
             if (fightButton != null) fightButton.interactable = enabled;
             if (repeatButton != null) repeatButton.interactable = enabled;
+            if (unlockNodeButton != null) unlockNodeButton.interactable = enabled;
         }
     }
 }

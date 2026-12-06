@@ -15,7 +15,14 @@ namespace Cloud2026.Services
 {
     [Serializable] public class MonedaSaldo { public string id; public int cantidad; }
     [Serializable] public class SaldosJugador { public int version = 1; public List<MonedaSaldo> monedas = new List<MonedaSaldo>(); }
-    [Serializable] public class InventarioJugador { public int version = 1; public List<string> objetos = new List<string>(); public List<string> heroes = new List<string>(); }
+    [Serializable] public class InventarioJugador
+    {
+        public int version = 1;
+        public List<string> objetos = new List<string>();
+        public List<string> heroes = new List<string>();
+        public Dictionary<string, int> nivelesHeroes = new Dictionary<string, int>();
+        public Dictionary<string, int> experienciaHeroes = new Dictionary<string, int>();
+    }
 
     [Serializable] public class MonedaRespuesta { public string Id; public int Cantidad; }
     [Serializable] public class SaldosRespuesta { public int Version; public List<MonedaRespuesta> Monedas; }

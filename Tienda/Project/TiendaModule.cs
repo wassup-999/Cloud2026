@@ -64,7 +64,12 @@ public sealed class TiendaModule
         // El id se busca antes de validar el saldo: un reintento devuelve el resultado original.
         var previous = state.Operations.FirstOrDefault(operation => operation.IdOperacion == idOperacion);
         if (previous != null)
-            return previous.Resultado.AsRepeated();
+        {
+            if (previous.ResultadoCombate != null)
+                return ResultadoCompra.Rechazo(playerId, idCompra, "El idOperacion ya pertenece a un combate.");
+            return previous.Resultado?.AsRepeated() ?? ResultadoCompra.Rechazo(playerId, idCompra,
+                "Esta idOperacion ya fue registrada por otra operación.");
+        }
 
         var balance = state.Balance.Monedas.FirstOrDefault(currency => currency.Id == purchase.CuestaMoneda);
         var currentAmount = balance?.Cantidad ?? 0;
@@ -78,7 +83,11 @@ public sealed class TiendaModule
         // Modificar copias en memoria; las tres llaves se confirman en una sola petición.
         balance.Cantidad -= purchase.CuestaCantidad;
         if (purchase.EntregaItem.StartsWith("HEROE_", StringComparison.Ordinal))
+        {
             state.Inventory.Heroes.Add(purchase.EntregaItem);
+            state.Inventory.NivelesHeroes.TryAdd(purchase.EntregaItem, 1);
+            state.Inventory.ExperienciaHeroes.TryAdd(purchase.EntregaItem, 0);
+        }
         else
             state.Inventory.Objetos.Add(purchase.EntregaItem);
 
@@ -200,13 +209,26 @@ public sealed class TiendaModule
     private static string GetLock(EconomiaPersistida state, string key) =>
         state.Locks.TryGetValue(key, out var writeLock) ? writeLock : null!;
 
-    private static EconomiaPersistida ToState(Dictionary<string, Item> items) => new()
+    private static EconomiaPersistida ToState(Dictionary<string, Item> items)
     {
-        Balance = items.TryGetValue(BalanceKey, out var balance) ? Deserialize<SaldosJugador>(balance.Value) : new SaldosJugador(),
-        Inventory = items.TryGetValue(InventoryKey, out var inventory) ? Deserialize<InventarioJugador>(inventory.Value) : new InventarioJugador(),
-        Operations = items.TryGetValue(OperationsKey, out var operations) ? Deserialize<List<OperacionRegistrada>>(operations.Value) : new List<OperacionRegistrada>(),
-        Locks = items.ToDictionary(pair => pair.Key, pair => pair.Value.WriteLock)
-    };
+        var state = new EconomiaPersistida
+        {
+            Balance = items.TryGetValue(BalanceKey, out var balance) ? Deserialize<SaldosJugador>(balance.Value) : new SaldosJugador(),
+            Inventory = items.TryGetValue(InventoryKey, out var inventory) ? Deserialize<InventarioJugador>(inventory.Value) : new InventarioJugador(),
+            Operations = items.TryGetValue(OperationsKey, out var operations) ? Deserialize<List<OperacionRegistrada>>(operations.Value) : new List<OperacionRegistrada>(),
+            Locks = items.ToDictionary(pair => pair.Key, pair => pair.Value.WriteLock)
+        };
+        state.Inventory.NivelesHeroes ??= new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        state.Inventory.ExperienciaHeroes ??= new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        state.Inventory.Heroes ??= new List<string>();
+        state.Inventory.Objetos ??= new List<string>();
+        foreach (var hero in state.Inventory.Heroes)
+        {
+            state.Inventory.NivelesHeroes.TryAdd(hero, 1);
+            state.Inventory.ExperienciaHeroes.TryAdd(hero, 0);
+        }
+        return state;
+    }
 
     private static T Deserialize<T>(object value)
     {
@@ -295,17 +317,20 @@ public sealed class MonedaSaldo
     [JsonProperty("cantidad")] public int Cantidad { get; set; }
 }
 
-internal sealed class InventarioJugador
+public sealed class InventarioJugador
 {
     [JsonProperty("version")] public int Version { get; set; } = 1;
     [JsonProperty("objetos")] public List<string> Objetos { get; set; } = new();
     [JsonProperty("heroes")] public List<string> Heroes { get; set; } = new();
+    [JsonProperty("nivelesHeroes")] public Dictionary<string, int> NivelesHeroes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    [JsonProperty("experienciaHeroes")] public Dictionary<string, int> ExperienciaHeroes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
 internal sealed class OperacionRegistrada
 {
     [JsonProperty("idOperacion")] public string IdOperacion { get; set; } = string.Empty;
-    [JsonProperty("resultado")] public ResultadoCompra Resultado { get; set; } = new();
+    [JsonProperty("resultado")] public ResultadoCompra? Resultado { get; set; } = new();
+    [JsonProperty("resultadoCombate")] public ResultadoCombate? ResultadoCombate { get; set; }
 }
 
 public sealed class ServerTimeResponse
@@ -333,11 +358,13 @@ public sealed class ResultadoCompra
     public string Heroe { get; set; } = string.Empty;
     public string Moneda { get; set; } = string.Empty;
     public int Saldo { get; set; }
+    [JsonProperty("resultadoCombate")] public ResultadoCombate? ResultadoCombate { get; set; }
 
     public ResultadoCompra AsRepeated() => new()
     {
         Exito = Exito, Repetida = true, Conflicto = false, Mensaje = Mensaje,
-        PlayerId = PlayerId, IdCompra = IdCompra, Heroe = Heroe, Moneda = Moneda, Saldo = Saldo
+        PlayerId = PlayerId, IdCompra = IdCompra, Heroe = Heroe, Moneda = Moneda, Saldo = Saldo,
+        ResultadoCombate = ResultadoCombate
     };
 
     public static ResultadoCompra Rechazo(string playerId, string idCompra, string message) => new()

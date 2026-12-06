@@ -53,6 +53,17 @@ namespace Cloud2026.Services
         public int TrofeosRival;
         public string FechaUtc;
         public bool Repeticion;
+        public bool Conflicto;
+        public string IdOperacion;
+        public int ExperienciaCombate;
+        public int ExperienciaCuentaGanada;
+        public int NivelCuentaAntes;
+        public int SubidasNivelCuenta;
+        public Cloud2026.Services.PerfilProgresion Perfil;
+        public List<Cloud2026.Services.HeroeProgresado> HeroesProgresados = new();
+        public List<int> VidaFinalPropio = new();
+        public List<Cloud2026.Services.PremioOtorgado> Botin = new();
+        public InventarioJugador Inventario;
         public SaldosRespuesta Saldos = new();
         public ProgresoCombate Progreso = new();
     }

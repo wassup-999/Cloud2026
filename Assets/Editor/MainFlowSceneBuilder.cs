@@ -90,6 +90,7 @@ namespace Cloud2026.EditorTools
                 typeof(UGSRemoteConfigService),
                 typeof(UGSEconomiaService),
                 typeof(UGSCombateService),
+                typeof(UGSProgresionService),
                 typeof(UGSRivalesService),
                 typeof(GameBootstrap));
 
@@ -306,7 +307,11 @@ namespace Cloud2026.EditorTools
             var rival = UiFactory.CreateInputField(root.transform, resources, "RivalInput", "bandidos");
             rival.text = "bandidos";
             var fight = UiFactory.CreateButton(root.transform, resources, "FightButton", "Resolver combate en el servidor", 50f, 24f);
-            var repeat = UiFactory.CreateButton(root.transform, resources, "RepeatButton", "Repetir mismo battle log", 50f, 24f);
+            var repeat = UiFactory.CreateButton(root.transform, resources, "RepeatButton", "Reintentar con mismo idOperacion", 50f, 24f);
+            UiFactory.CreateText(root.transform, resources, "NodeLabel", "Nodo (el servidor valida nivel, requisitos y precio)", 16f, 26f, UiFactory.SubtleText);
+            var node = UiFactory.CreateInputField(root.transform, resources, "NodeInput", "TALENTO_ATAQUE_1");
+            node.text = "TALENTO_ATAQUE_1";
+            var unlock = UiFactory.CreateButton(root.transform, resources, "UnlockNodeButton", "Desbloquear nodo", 42f, 20f);
             var state = UiFactory.CreateText(root.transform, resources, "CombatStatus", "", 20f, 44f, Color.white);
             var log = UiFactory.CreateText(root.transform, resources, "BattleLog", "", 17f, 190f, UiFactory.SubtleText, TextAlignmentOptions.TopLeft);
             var back = UiFactory.CreateButton(root.transform, resources, "BackToMenuButton", "Volver al menú", 44f, 20f);
@@ -314,16 +319,20 @@ namespace Cloud2026.EditorTools
             var serialized = new SerializedObject(panel);
             UiFactory.Wire(serialized, "combateService", Object.FindFirstObjectByType<UGSCombateService>());
             UiFactory.Wire(serialized, "economiaService", Object.FindFirstObjectByType<UGSEconomiaService>());
+            UiFactory.Wire(serialized, "progresionService", Object.FindFirstObjectByType<UGSProgresionService>());
             UiFactory.Wire(serialized, "teamInput", team);
             UiFactory.Wire(serialized, "rivalInput", rival);
             UiFactory.Wire(serialized, "stateText", state);
             UiFactory.Wire(serialized, "logText", log);
             UiFactory.Wire(serialized, "fightButton", fight);
             UiFactory.Wire(serialized, "repeatButton", repeat);
+            UiFactory.Wire(serialized, "nodeInput", node);
+            UiFactory.Wire(serialized, "unlockNodeButton", unlock);
             UiFactory.Wire(serialized, "backButton", back);
             serialized.ApplyModifiedPropertiesWithoutUndo();
             UnityEventTools.AddPersistentListener(fight.onClick, panel.Resolver);
             UnityEventTools.AddPersistentListener(repeat.onClick, panel.Repetir);
+            UnityEventTools.AddPersistentListener(unlock.onClick, panel.DesbloquearNodo);
             UnityEventTools.AddPersistentListener(back.onClick, panel.Volver);
             return root;
         }
