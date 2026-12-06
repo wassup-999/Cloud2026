@@ -27,6 +27,7 @@ namespace Cloud2026.EditorTools
         private const string ScenesFolder = "Assets/Scenes";
         private const string ScenePath = ScenesFolder + "/MainFlow.unity";
         private const float PanelWidth = 860f;
+        private static bool _forceRebuild;
 
         [MenuItem("Cloud2026/Crear escena Flujo principal")]
         public static void CreateMainFlowScene()
@@ -34,7 +35,7 @@ namespace Cloud2026.EditorTools
             // En batch mode (regenerar por CLI) EditorUtility.DisplayDialog no puede
             // mostrar nada y Unity registra un warning; hay que saltarse la
             // confirmación en ese caso, no interpretarla como "cancelar".
-            if (System.IO.File.Exists(ScenePath) && !Application.isBatchMode &&
+            if (!_forceRebuild && System.IO.File.Exists(ScenePath) && !Application.isBatchMode &&
                 !EditorUtility.DisplayDialog(
                     "Sobrescribir escena",
                     "Ya existe " + ScenePath + ". ¿Quieres reemplazarla?",
@@ -64,7 +65,15 @@ namespace Cloud2026.EditorTools
             AddSceneToBuildSettings();
 
             Debug.Log("[MainFlowSceneBuilder] Escena creada en " + ScenePath +
-                      ". Despliega el módulo TurnMatch desde la ventana de Deployment antes de darle a Play.");
+                      ". Despliega los módulos Cloud Code y valida las llaves de Remote Config y Cloud Save antes de probar las funciones.");
+        }
+
+        [MenuItem("Cloud2026/Actualizar escena Flujo principal")]
+        public static void RebuildMainFlowScene()
+        {
+            _forceRebuild = true;
+            try { CreateMainFlowScene(); }
+            finally { _forceRebuild = false; }
         }
 
         /// <summary>
@@ -80,6 +89,8 @@ namespace Cloud2026.EditorTools
                 typeof(UGSCloudSaveService),
                 typeof(UGSRemoteConfigService),
                 typeof(UGSEconomiaService),
+                typeof(UGSCombateService),
+                typeof(UGSRivalesService),
                 typeof(GameBootstrap));
 
             var serialized = new SerializedObject(go.GetComponent<GameBootstrap>());
@@ -111,11 +122,22 @@ namespace Cloud2026.EditorTools
             var partidaRoot = BuildPartidaRoot(canvasTransform, resources);
             var perfilRoot = BuildPerfilRoot(canvasTransform, resources);
             var tiendaRoot = BuildTiendaRoot(canvasTransform, resources);
-            var loginRoot = BuildLoginRoot(canvasTransform, resources, partidaRoot, perfilRoot, tiendaRoot);
+            var combateRoot = BuildCombateRoot(canvasTransform, resources);
+            var rivalesRoot = BuildRivalesRoot(canvasTransform, resources);
+            var loginRoot = BuildLoginRoot(canvasTransform, resources, partidaRoot, perfilRoot, tiendaRoot, combateRoot, rivalesRoot);
 
             var storeSerialized = new SerializedObject(tiendaRoot.GetComponent<UGSTiendaPanel>());
             UiFactory.Wire(storeSerialized, "mainMenuRoot", loginRoot);
             storeSerialized.ApplyModifiedPropertiesWithoutUndo();
+
+            var combatSerialized = new SerializedObject(combateRoot.GetComponent<UGSCombatePanel>());
+            UiFactory.Wire(combatSerialized, "mainMenuRoot", loginRoot);
+            combatSerialized.ApplyModifiedPropertiesWithoutUndo();
+
+            var rivalsSerialized = new SerializedObject(rivalesRoot.GetComponent<UGSRivalesPanel>());
+            UiFactory.Wire(rivalsSerialized, "mainMenuRoot", loginRoot);
+            UiFactory.Wire(rivalsSerialized, "rivalesService", Object.FindFirstObjectByType<UGSRivalesService>());
+            rivalsSerialized.ApplyModifiedPropertiesWithoutUndo();
 
             var turnMatchPanel = partidaRoot.GetComponent<TurnMatchPanel>();
             var partidaSerialized = new SerializedObject(turnMatchPanel);
@@ -132,13 +154,15 @@ namespace Cloud2026.EditorTools
             partidaRoot.SetActive(false);
             perfilRoot.SetActive(false);
             tiendaRoot.SetActive(false);
+            combateRoot.SetActive(false);
+            rivalesRoot.SetActive(false);
         }
 
         // --- Login + Menú principal -----------------------------------------
 
         private static GameObject BuildLoginRoot(
             Transform parent, TMP_DefaultControls.Resources resources, GameObject partidaRoot, GameObject perfilRoot,
-            GameObject tiendaRoot)
+            GameObject tiendaRoot, GameObject combateRoot, GameObject rivalesRoot)
         {
             var root = UiFactory.CreatePanel(parent, "LoginRoot", PanelWidth, withBackground: true);
 
@@ -152,7 +176,7 @@ namespace Cloud2026.EditorTools
                 out var playerIdText, out var accountStateText, out var linkGroup,
                 out var linkUsernameInput, out var linkPasswordInput, out var linkButton, out var linkWithUnityButton,
                 out var playButton, out var viewProfileButton, out var storeButton,
-                out var signOutButton, out var newGuestButton);
+                out var signOutButton, out var newGuestButton, out var combatButton, out var rivalsButton);
 
             // "Ver perfil" no pasa por AnonymousLoginUI (que sólo conoce UN
             // gameplayRoot, el de "Jugar"): se engancha aquí como listener
@@ -162,6 +186,10 @@ namespace Cloud2026.EditorTools
             UnityEventTools.AddBoolPersistentListener(viewProfileButton.onClick, perfilRoot.SetActive, true);
             UnityEventTools.AddBoolPersistentListener(storeButton.onClick, root.SetActive, false);
             UnityEventTools.AddBoolPersistentListener(storeButton.onClick, tiendaRoot.SetActive, true);
+            UnityEventTools.AddBoolPersistentListener(combatButton.onClick, root.SetActive, false);
+            UnityEventTools.AddBoolPersistentListener(combatButton.onClick, combateRoot.SetActive, true);
+            UnityEventTools.AddBoolPersistentListener(rivalsButton.onClick, root.SetActive, false);
+            UnityEventTools.AddBoolPersistentListener(rivalsButton.onClick, rivalesRoot.SetActive, true);
 
             // Compartidos entre AnonymousLoginUI y AccountUI: una sola línea de
             // estado y un solo spinner para toda el área de login, no una por
@@ -244,7 +272,8 @@ namespace Cloud2026.EditorTools
             out UnityEngine.UI.Button linkWithUnityButton,
             out UnityEngine.UI.Button playButton, out UnityEngine.UI.Button viewProfileButton,
             out UnityEngine.UI.Button storeButton,
-            out UnityEngine.UI.Button signOutButton, out UnityEngine.UI.Button newGuestButton)
+            out UnityEngine.UI.Button signOutButton, out UnityEngine.UI.Button newGuestButton,
+            out UnityEngine.UI.Button combatButton, out UnityEngine.UI.Button rivalsButton)
         {
             var panel = UiFactory.CreatePanel(parent, "LoggedInPanel", PanelWidth - 40f, withBackground: false);
 
@@ -257,10 +286,100 @@ namespace Cloud2026.EditorTools
             playButton = UiFactory.CreateButton(panel.transform, resources, "PlayButton", "Jugar partida", 72f, 30f);
             viewProfileButton = UiFactory.CreateButton(panel.transform, resources, "ViewProfileButton", "Ver perfil", 56f, 24f);
             storeButton = UiFactory.CreateButton(panel.transform, resources, "StoreButton", "Tienda segura", 56f, 24f);
+            combatButton = UiFactory.CreateButton(panel.transform, resources, "CombatButton", "Combate en la nube", 56f, 24f);
+            rivalsButton = UiFactory.CreateButton(panel.transform, resources, "RivalsButton", "Buscar rivales", 56f, 24f);
             signOutButton = UiFactory.CreateButton(panel.transform, resources, "SignOutButton", "Cerrar sesión", 48f, 20f);
             newGuestButton = UiFactory.CreateButton(panel.transform, resources, "NewGuestButton", "Nuevo invitado", 48f, 20f);
 
             return panel;
+        }
+
+        private static GameObject BuildCombateRoot(Transform parent, TMP_DefaultControls.Resources resources)
+        {
+            var root = UiFactory.CreatePanel(parent, "CombateRoot", PanelWidth, withBackground: true);
+            var panel = root.AddComponent<UGSCombatePanel>();
+            UiFactory.CreateText(root.transform, resources, "Title", "Combate autoritativo · Cloud Code", 36f, 48f, Color.white);
+            UiFactory.CreateText(root.transform, resources, "TeamLabel", "Equipo (ids separados por coma)", 18f, 28f, UiFactory.SubtleText);
+            var team = UiFactory.CreateInputField(root.transform, resources, "TeamInput", "HEROE_GUERRERO");
+            team.text = "HEROE_GUERRERO";
+            UiFactory.CreateText(root.transform, resources, "RivalLabel", "Rival de rivales_npc", 18f, 28f, UiFactory.SubtleText);
+            var rival = UiFactory.CreateInputField(root.transform, resources, "RivalInput", "bandidos");
+            rival.text = "bandidos";
+            var fight = UiFactory.CreateButton(root.transform, resources, "FightButton", "Resolver combate en el servidor", 50f, 24f);
+            var repeat = UiFactory.CreateButton(root.transform, resources, "RepeatButton", "Repetir mismo battle log", 50f, 24f);
+            var state = UiFactory.CreateText(root.transform, resources, "CombatStatus", "", 20f, 44f, Color.white);
+            var log = UiFactory.CreateText(root.transform, resources, "BattleLog", "", 17f, 190f, UiFactory.SubtleText, TextAlignmentOptions.TopLeft);
+            var back = UiFactory.CreateButton(root.transform, resources, "BackToMenuButton", "Volver al menú", 44f, 20f);
+
+            var serialized = new SerializedObject(panel);
+            UiFactory.Wire(serialized, "combateService", Object.FindFirstObjectByType<UGSCombateService>());
+            UiFactory.Wire(serialized, "economiaService", Object.FindFirstObjectByType<UGSEconomiaService>());
+            UiFactory.Wire(serialized, "teamInput", team);
+            UiFactory.Wire(serialized, "rivalInput", rival);
+            UiFactory.Wire(serialized, "stateText", state);
+            UiFactory.Wire(serialized, "logText", log);
+            UiFactory.Wire(serialized, "fightButton", fight);
+            UiFactory.Wire(serialized, "repeatButton", repeat);
+            UiFactory.Wire(serialized, "backButton", back);
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            UnityEventTools.AddPersistentListener(fight.onClick, panel.Resolver);
+            UnityEventTools.AddPersistentListener(repeat.onClick, panel.Repetir);
+            UnityEventTools.AddPersistentListener(back.onClick, panel.Volver);
+            return root;
+        }
+
+        private static GameObject BuildRivalesRoot(Transform parent, TMP_DefaultControls.Resources resources)
+        {
+            var root = UiFactory.CreatePanel(parent, "RivalesRoot", PanelWidth, withBackground: true);
+            var panel = root.AddComponent<UGSRivalesPanel>();
+            UiFactory.CreateText(root.transform, resources, "Title", "Defensas públicas y matchmaking PvP", 34f, 46f, Color.white);
+            UiFactory.CreateText(root.transform, resources, "ProfileLabel", "Perfiles anónimos locales: A, B y C", 18f, 26f, UiFactory.SubtleText);
+            var profileA = UiFactory.CreateButton(root.transform, resources, "ProfileAButton", "Perfil A", 42f, 20f);
+            var profileB = UiFactory.CreateButton(root.transform, resources, "ProfileBButton", "Perfil B", 42f, 20f);
+            var profileC = UiFactory.CreateButton(root.transform, resources, "ProfileCButton", "Perfil C", 42f, 20f);
+            UiFactory.CreateText(root.transform, resources, "NameLabel", "Nombre público", 17f, 24f, UiFactory.SubtleText);
+            var name = UiFactory.CreateInputField(root.transform, resources, "DefenseNameInput", "Defensa");
+            name.text = "Defensa";
+            UiFactory.CreateText(root.transform, resources, "LevelLabel", "Nivel entero indexado", 17f, 24f, UiFactory.SubtleText);
+            var level = UiFactory.CreateInputField(root.transform, resources, "DefenseLevelInput", "20");
+            level.text = "20";
+            UiFactory.CreateText(root.transform, resources, "TeamLabel", "Equipo (HEROE_..., separado por coma; vacío para caso límite)", 17f, 25f, UiFactory.SubtleText);
+            var team = UiFactory.CreateInputField(root.transform, resources, "DefenseTeamInput", "HEROE_GUERRERO");
+            team.text = "HEROE_GUERRERO";
+            var publish = UiFactory.CreateButton(root.transform, resources, "PublishDefenseButton", "Publicar defensa + nivel", 42f, 20f);
+            UiFactory.CreateText(root.transform, resources, "RivalIdLabel", "PlayerId rival", 17f, 24f, UiFactory.SubtleText);
+            var rivalId = UiFactory.CreateInputField(root.transform, resources, "RivalIdInput", "PlayerId de B o C");
+            var search = UiFactory.CreateButton(root.transform, resources, "SearchRivalButton", "Buscar rivales", 42f, 20f);
+            var read = UiFactory.CreateButton(root.transform, resources, "ReadDefenseButton", "Leer defensa pública", 42f, 20f);
+            var probe = UiFactory.CreateButton(root.transform, resources, "ProbeOtherWriteButton", "Probar escritura ajena (403)", 42f, 20f);
+            var attack = UiFactory.CreateButton(root.transform, resources, "AttackPlayerButton", "Atacar jugador seleccionado", 42f, 20f);
+            var status = UiFactory.CreateText(root.transform, resources, "RivalsStatus", "", 18f, 42f, Color.white);
+            var result = UiFactory.CreateText(root.transform, resources, "RivalsResults", "", 15f, 100f, UiFactory.SubtleText, TextAlignmentOptions.TopLeft);
+            var back = UiFactory.CreateButton(root.transform, resources, "RivalsBackButton", "Volver al menú", 40f, 20f);
+
+            var serialized = new SerializedObject(panel);
+            UiFactory.Wire(serialized, "nameInput", name);
+            UiFactory.Wire(serialized, "teamInput", team);
+            UiFactory.Wire(serialized, "levelInput", level);
+            UiFactory.Wire(serialized, "rivalIdInput", rivalId);
+            UiFactory.Wire(serialized, "statusText", status);
+            UiFactory.Wire(serialized, "resultsText", result);
+            UiFactory.Wire(serialized, "publishButton", publish);
+            UiFactory.Wire(serialized, "searchButton", search);
+            UiFactory.Wire(serialized, "readButton", read);
+            UiFactory.Wire(serialized, "writeProbeButton", probe);
+            UiFactory.Wire(serialized, "attackButton", attack);
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            UnityEventTools.AddPersistentListener(profileA.onClick, panel.PerfilA);
+            UnityEventTools.AddPersistentListener(profileB.onClick, panel.PerfilB);
+            UnityEventTools.AddPersistentListener(profileC.onClick, panel.PerfilC);
+            UnityEventTools.AddPersistentListener(publish.onClick, panel.Publicar);
+            UnityEventTools.AddPersistentListener(search.onClick, panel.Buscar);
+            UnityEventTools.AddPersistentListener(read.onClick, panel.Leer);
+            UnityEventTools.AddPersistentListener(probe.onClick, panel.ProbarEscrituraAjena);
+            UnityEventTools.AddPersistentListener(attack.onClick, panel.Atacar);
+            UnityEventTools.AddPersistentListener(back.onClick, panel.Volver);
+            return root;
         }
 
         private static GameObject BuildLinkGroup(

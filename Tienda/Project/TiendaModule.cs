@@ -283,13 +283,13 @@ internal sealed class CompraCatalogo
     [JsonProperty("entregaItem")] public string EntregaItem { get; set; } = string.Empty;
 }
 
-internal sealed class SaldosJugador
+public sealed class SaldosJugador
 {
     [JsonProperty("version")] public int Version { get; set; } = 1;
     [JsonProperty("monedas")] public List<MonedaSaldo> Monedas { get; set; } = new();
 }
 
-internal sealed class MonedaSaldo
+public sealed class MonedaSaldo
 {
     [JsonProperty("id")] public string Id { get; set; } = string.Empty;
     [JsonProperty("cantidad")] public int Cantidad { get; set; }
